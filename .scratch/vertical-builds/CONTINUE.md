@@ -13,6 +13,10 @@ Scheme on `map.md` defines graph strands; ticket groups are branch nodes and ind
 
 Do **not** open a second Wayfinder map until this one is specced (or a ticket is explicitly ruled into a new destination). The **2.5D first cut** is specced ([specs/2-5d-first-cut.md](specs/2-5d-first-cut.md)); the campaign (schematic 3D, named-file polish, remaining fog) is not. Keep this map.
 
+## Visual-language review priority — 2026-11-28
+
+Branch 86 contains open review questions. Ticket 87 remains open; ticket 89 records an accepted visual/occupancy separation contract. The 88 pilot exists, while 90 still owns the human visual review and 91 the broader family-rollout decision. The user's direct request authorizes investigation and implementation only for the four families in [92](issues/92-high-impact-model-families.md); it does not close 90/91 or approve the remaining catalogue. Ticket creation alone does not authorize modeling. Research 61 and existing delivery checks remain under their own scope.
+
 ## Open a new chat
 
 **Refresh the star map:** after tracker mutations, validate Model 2 with Wayfinder Graph, then fire the chart event for vertical-builds. The chart rebuilds the projection from the tracker. The six viewer-strand links in Scheme are partial-scope references; do not mark whole strands specced from those links.

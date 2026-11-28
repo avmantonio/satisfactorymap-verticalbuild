@@ -33,3 +33,7 @@ User correction, 2026-11-26: this investigation and later simplified-model refin
 The first viewer may include provisional representations while research 61 remains open: an evidence-supported simplified form where available, a labeled neutral reserve where only clearance is known, or location plus uncertainty when dimensions are unsupported. Recognizable silhouettes are required for families with an available simplified model; other families remain explicitly pending coverage in 61. Unknown scale overrides every volumetric fallback under 42/43. Agreement on these rules does not complete the class inventory, research or later refinement with original simplified models.
 
 Status remains open. User approval settles the provisional-coverage policy, not the outstanding research or model production.
+
+## Recognizable-model follow-up — 2026-11-28
+
+Branch [86](86-recognizable-visual-language.md) now tracks the requested common visual language, four-model pilot, occupancy separation review, human approval gate and post-approval rollout (87–91). This makes refinement explicit without duplicating or closing this ticket's class inventory and unsupported/free-form research. Pilot approval is still pending.

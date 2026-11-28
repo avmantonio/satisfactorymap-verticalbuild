@@ -3,7 +3,7 @@
   "feature": "vertical-builds",
   "mapPath": ".scratch/vertical-builds/map.md",
   "destination": "A shipped save editor that isolates a volume and edits/transfers it with real Z. The first 3D cut is a temporary read-only regional viewer of what is already applied; edits in that view come after it ships. Browser and desktop share one frontend. The `.sav` stays on device.",
-  "updatedAt": "2026-11-27T14:47:38.353Z",
+  "updatedAt": "2026-11-28T19:23:10.694Z",
   "hasFog": true,
   "fog": [
     {
@@ -1330,6 +1330,113 @@
       "specPath": null,
       "gist": null,
       "assets": []
+    },
+    {
+      "id": "86",
+      "level": "branch",
+      "kind": "group",
+      "title": "Recognizable visual language",
+      "parentId": "visual-presentation",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/86-recognizable-visual-language.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "87",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Shared model grammar",
+      "parentId": "86",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/87-model-grammar-review.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "88",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Representative visual prototype",
+      "parentId": "86",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/88-four-model-visual-pilot.md",
+      "blockedBy": [
+        "87",
+        "89"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "89",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Visual model / occupancy separation",
+      "parentId": "86",
+      "status": "resolved",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/89-visual-occupancy-separation.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "90",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Visual review",
+      "parentId": "86",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/90-visual-approval-gate.md",
+      "blockedBy": [
+        "87",
+        "88",
+        "89"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "91",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Family coverage",
+      "parentId": "86",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/91-approved-family-rollout.md",
+      "blockedBy": [
+        "90"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "92",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "High-impact model families",
+      "parentId": "86",
+      "status": "claimed",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/92-high-impact-model-families.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
     }
   ],
   "edges": [
@@ -1777,6 +1884,71 @@
       "type": "childOf",
       "from": "85",
       "to": "visual-presentation"
+    },
+    {
+      "type": "childOf",
+      "from": "86",
+      "to": "visual-presentation"
+    },
+    {
+      "type": "childOf",
+      "from": "87",
+      "to": "86"
+    },
+    {
+      "type": "childOf",
+      "from": "88",
+      "to": "86"
+    },
+    {
+      "type": "blocks",
+      "from": "87",
+      "to": "88"
+    },
+    {
+      "type": "blocks",
+      "from": "89",
+      "to": "88"
+    },
+    {
+      "type": "childOf",
+      "from": "89",
+      "to": "86"
+    },
+    {
+      "type": "childOf",
+      "from": "90",
+      "to": "86"
+    },
+    {
+      "type": "blocks",
+      "from": "87",
+      "to": "90"
+    },
+    {
+      "type": "blocks",
+      "from": "88",
+      "to": "90"
+    },
+    {
+      "type": "blocks",
+      "from": "89",
+      "to": "90"
+    },
+    {
+      "type": "childOf",
+      "from": "91",
+      "to": "86"
+    },
+    {
+      "type": "blocks",
+      "from": "90",
+      "to": "91"
+    },
+    {
+      "type": "childOf",
+      "from": "92",
+      "to": "86"
     }
   ],
   "stages": []
