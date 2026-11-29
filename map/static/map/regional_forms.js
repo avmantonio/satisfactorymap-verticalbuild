@@ -1,5 +1,6 @@
-// Exact original recipe registry for the regional viewer kit.
-// Coverage: specs/viewer-initial-coverage.md. No official/traced assets.
+// Exact-class form registry. Authored studies, never official game meshes.
+import { BUILDABLE_MODELS, modelParts } from "./regional_models/registry.js";
+import { BELT_CLASSES } from "./regional_models/belt.js";
 
 export const CATEGORY_COLORS = {
   Special: "#e84393",
@@ -16,19 +17,11 @@ export const NEUTRAL_RESERVE_COLOR = "#9aa3b2";
 export const UNCERTAIN_MARKER_COLOR = "#f4d35e";
 
 const RECIPE_BY_CLASS = Object.freeze({
-  Build_Foundation_8x1_01_C: "grid-floor",
-  Build_Foundation_8x2_01_C: "grid-floor",
-  Build_Foundation_8x4_01_C: "grid-floor",
   Build_Ramp_8x4_01_C: "grid-ramp-reserve",
   Build_Ramp_8x4_Inverted_01_C: "grid-ramp-reserve",
-  Build_Wall_8x4_01_C: "wall-panel",
-  Build_Wall_8x4_02_C: "wall-panel",
   Build_PillarMiddle_C: "pillar-reserve",
-  Build_SmelterMk1_C: "smelter-cue",
-  Build_ConstructorMk1_C: "constructor-cue",
-  Build_StorageContainerMk1_C: "storage-cue",
-  Build_StorageContainerMk2_C: "storage-cue",
-  Build_PowerPoleMk1_C: "power-pole-cue",
+  Build_StorageContainerMk2_C: "storage-cue-mk2",
+  ...Object.fromEntries(BUILDABLE_MODELS.flatMap((model) => model.classes.map((cls) => [cls, model.id]))),
 });
 
 function boxTriangles(min, max) {
@@ -86,13 +79,31 @@ function assertUnit(positions, recipeId) {
   }
 }
 
-function part(name, kind, positions, recipeId) {
-  assertUnit(positions, recipeId);
-  return Object.freeze({ name, kind, positions: Object.freeze(positions) });
+function assertFinitePositions(positions, recipeId) {
+  if (positions.some((value) => !Number.isFinite(value))) {
+    throw new Error("Recipe " + recipeId + " has a non-finite vertex");
+  }
+}
+
+function part(name, kind, positions, recipeId, space = "reserve") {
+  if (space === "reserve") {
+    assertUnit(positions, recipeId);
+  } else {
+    assertFinitePositions(positions, recipeId);
+  }
+  return Object.freeze({ name, kind, positions: Object.freeze(positions), space });
 }
 
 function recipe(id, family, representation, label, sizeKind, parts) {
-  parts.forEach((item) => assertUnit(item.positions, id));
+  parts.forEach((item) => {
+    if (item.space === "reserve") {
+      assertUnit(item.positions, id);
+    } else if (item.space === "model") {
+      assertFinitePositions(item.positions, id);
+    } else {
+      throw new Error("Recipe " + id + " has an unknown coordinate space");
+    }
+  });
   return Object.freeze({
     id,
     family,
@@ -109,22 +120,6 @@ const UNIT_MIN = [-0.5, -0.5, -0.5];
 const UNIT_MAX = [0.5, 0.5, 0.5];
 
 export const RECIPES = Object.freeze({
-  "grid-floor": recipe(
-    "grid-floor",
-    "support",
-    "named-grid-slab",
-    "Approximate named slab",
-    "named-box",
-    [
-      part("slab", "solid", boxTriangles(UNIT_MIN, UNIT_MAX), "grid-floor"),
-      part("seams", "line", lineList([
-        [[-0.25, -0.5, 0.5], [-0.25, 0.5, 0.5]],
-        [[0.25, -0.5, 0.5], [0.25, 0.5, 0.5]],
-        [[-0.5, -0.25, 0.5], [0.5, -0.25, 0.5]],
-        [[-0.5, 0.25, 0.5], [0.5, 0.25, 0.5]],
-      ]), "grid-floor"),
-    ],
-  ),
   "grid-ramp-reserve": recipe(
     "grid-ramp-reserve",
     "support",
@@ -137,21 +132,6 @@ export const RECIPES = Object.freeze({
         [[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
         [[-0.5, 0.5, -0.5], [0.5, -0.5, 0.5]],
       ]), "grid-ramp-reserve"),
-    ],
-  ),
-  "wall-panel": recipe(
-    "wall-panel",
-    "enclosure",
-    "reserve-panel",
-    "Reserve + schematic cue",
-    "clearance-reserve",
-    [
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "wall-panel"),
-      part("cue", "line", lineList([
-        [[-0.17, -0.5, -0.5], [-0.17, -0.5, 0.5]],
-        [[0.17, -0.5, -0.5], [0.17, -0.5, 0.5]],
-        [[-0.5, -0.5, 0], [0.5, -0.5, 0]],
-      ]), "wall-panel"),
     ],
   ),
   "pillar-reserve": recipe(
@@ -174,47 +154,6 @@ export const RECIPES = Object.freeze({
       ]), "pillar-reserve"),
     ],
   ),
-  "smelter-cue": recipe(
-    "smelter-cue",
-    "production",
-    "reserve-furnace",
-    "Reserve + schematic cue",
-    "clearance-reserve",
-    [
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "smelter-cue"),
-      part("body", "solid", boxTriangles([-0.46, -0.46, -0.5], [0.46, 0.18, 0.05]), "smelter-cue"),
-      part("chimney", "solid", boxTriangles([0.04, 0.14, -0.42], [0.46, 0.48, 0.5]), "smelter-cue"),
-    ],
-  ),
-  "constructor-cue": recipe(
-    "constructor-cue",
-    "production",
-    "reserve-gantry",
-    "Reserve + schematic cue",
-    "clearance-reserve",
-    [
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "constructor-cue"),
-      part("base", "solid", boxTriangles([-0.45, -0.45, -0.5], [0.45, 0.45, -0.18]), "constructor-cue"),
-      part("gantry", "solid", boxTriangles([-0.08, -0.42, -0.18], [0.08, 0.42, 0.42]), "constructor-cue"),
-      part("arm", "solid", boxTriangles([0.08, 0.18, 0.22], [0.42, 0.32, 0.32]), "constructor-cue"),
-    ],
-  ),
-  "storage-cue": recipe(
-    "storage-cue",
-    "logistics",
-    "reserve-container",
-    "Reserve + schematic cue",
-    "clearance-reserve",
-    [
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "storage-cue"),
-      part("body", "solid", boxTriangles([-0.4, -0.46, -0.46], [0.4, 0.46, 0.46]), "storage-cue"),
-      part("ribs", "line", lineList([
-        [[0.4, -0.3, -0.4], [0.4, -0.3, 0.4]],
-        [[0.4, 0, -0.4], [0.4, 0, 0.4]],
-        [[0.4, 0.3, -0.4], [0.4, 0.3, 0.4]],
-      ]), "storage-cue"),
-    ],
-  ),
   "storage-cue-mk2": recipe(
     "storage-cue-mk2",
     "logistics",
@@ -233,18 +172,19 @@ export const RECIPES = Object.freeze({
       ]), "storage-cue-mk2"),
     ],
   ),
-  "power-pole-cue": recipe(
-    "power-pole-cue",
-    "power",
-    "reserve-mast",
-    "Reserve + schematic cue",
-    "clearance-reserve",
+  ...Object.fromEntries(BUILDABLE_MODELS.map((model) => [model.id, recipe(
+    model.id,
+    "buildable-study",
+    "authored-model",
+    "Approximate authored model",
+    model.sizeKind || "clearance-reserve",
     [
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "power-pole-cue"),
-      part("mast", "solid", boxTriangles([-0.08, -0.08, -0.5], [0.08, 0.08, 0.5]), "power-pole-cue"),
-      part("crossbar", "solid", boxTriangles([-0.42, -0.06, 0.28], [0.42, 0.06, 0.38]), "power-pole-cue"),
+      // The source-space reserve stays independently drawable for every solid
+      // volume, including named boxes; model dimensions never replace it.
+      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), model.id),
+      ...modelParts(model),
     ],
-  ),
+  )])),
   "named-box-pending": recipe(
     "named-box-pending",
     "fallback",
@@ -275,9 +215,6 @@ export function shortClassName(typePath) {
 
 export function recipeIdForClass(typePath) {
   const short = shortClassName(typePath);
-  if (short === "Build_StorageContainerMk2_C") {
-    return "storage-cue-mk2";
-  }
   return RECIPE_BY_CLASS[short] || null;
 }
 
@@ -329,11 +266,14 @@ export function classifyOccupant(occupant, typeRow) {
   }
 
   if (occupant.recordKind === "path" && occupant.pathState === "linear") {
+    const belt = BELT_CLASSES.includes(shortClassName(typePath));
     return Object.assign(base, {
       visual: "static-path",
       recipeId: "static-path",
-      label: "Clipped linear trace",
-      summary: "Straight segments between saved samples. Not a measured cross-section.",
+      label: belt ? "Approximate belt along saved samples" : "Clipped linear trace",
+      summary: belt
+        ? "Saved centreline with approximate belt width; not measured cross-section or connection validation."
+        : "Straight segments between saved samples. Not a measured cross-section.",
     });
   }
 
@@ -374,7 +314,7 @@ export function classifyOccupant(occupant, typeRow) {
         envelope: true,
         cue: true,
         label: mapped.label,
-        summary: "Neutral reserve remains the size authority; cue is schematic.",
+        summary: "Neutral reserve remains the size authority; authored model proportions are approximate.",
       });
     }
     return Object.assign(base, {
@@ -424,18 +364,37 @@ export function rotateByQuat(v, q) {
  * World reconstruction: origin-relative position + R(scale * (offset + localPoint)).
  * `localNorm` is in [-0.5,+0.5] of each extent axis.
  */
+export function actorWorldPoint(pose, actorLocalM) {
+  const scale = [pose[7], pose[8], pose[9]];
+  const scaled = [actorLocalM[0] * scale[0], actorLocalM[1] * scale[1], actorLocalM[2] * scale[2]];
+  const rotated = rotateByQuat(scaled, normalizeQuat([pose[3], pose[4], pose[5], pose[6]]));
+  return [pose[0] + rotated[0], pose[1] + rotated[1], pose[2] + rotated[2]];
+}
+
 export function occupantWorldPoint(pose, localNorm) {
   const offset = [pose[13], pose[14], pose[15]];
   const extent = [pose[10], pose[11], pose[12]];
-  const scale = [pose[7], pose[8], pose[9]];
   const local = [
     offset[0] + localNorm[0] * extent[0],
     offset[1] + localNorm[1] * extent[1],
     offset[2] + localNorm[2] * extent[2],
   ];
-  const scaled = [local[0] * scale[0], local[1] * scale[1], local[2] * scale[2]];
-  const rotated = rotateByQuat(scaled, normalizeQuat([pose[3], pose[4], pose[5], pose[6]]));
-  return [pose[0] + rotated[0], pose[1] + rotated[1], pose[2] + rotated[2]];
+  return actorWorldPoint(pose, local);
+}
+
+/** Spatial behavior comes only from decoded source fields, never the visual recipe. */
+export function classifySpatialOccupant(occupant, pose) {
+  const transform = poseKnown(occupant);
+  if (transform.unknownTransform) {
+    return { kind: "origin", aabb: null };
+  }
+  if (occupant.recordKind === "path" && occupant.pathState === "linear") {
+    return { kind: "path", aabb: null };
+  }
+  if (occupant.sizeKind === "unknown" || occupant.pathState === "unavailable" || !(occupant.poseFlags & 4)) {
+    return { kind: "origin", aabb: null };
+  }
+  return { kind: "volume", aabb: occupantAabb(pose) };
 }
 
 export function occupantAabb(pose) {
@@ -468,6 +427,6 @@ export function visualLegendEntries() {
     { visual: "reserve-cue", structure: "open wire volume plus inner cue", label: "Reserve + schematic cue" },
     { visual: "reserve", structure: "open wire volume", label: "Neutral reserve, form coverage pending" },
     { visual: "uncertain-marker", structure: "screen-space cross/diamond", label: "Uncertain location marker" },
-    { visual: "static-path", structure: "source-chord line / contact marker", label: "Clipped linear trace" },
+    { visual: "static-path", structure: "saved trace / approximate belt surface / contact marker", label: "Clipped paths" },
   ];
 }
