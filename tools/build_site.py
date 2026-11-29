@@ -127,7 +127,7 @@ def stampAssetVersion():
     safe unstamped: navigation reloads always revalidate the document.
     """
     hasher = hashlib.sha256()
-    for sub in ("", "vendor", "pkg"):
+    for sub in ("", "vendor", "pkg", "regional_models"):
         directory = os.path.join(DIST, sub)
         for name in sorted(os.listdir(directory)):
             if name.endswith((".js", ".css", ".wasm")):
@@ -154,7 +154,7 @@ REGIONAL_MODULE_GRAPH = (
 
 # Stamp literal relative ESM imports in dist only. Source files stay unstamped.
 _RELATIVE_JS_IMPORT = re.compile(
-    r"""((?:from|import)\s*\(?\s*)(['"])(\./[^'"]+\.js)(\2)"""
+    r"""((?:from|import)\s*\(?\s*)(['"])(\.{1,2}/[^'"]+\.js)(\2)"""
 )
 
 
@@ -164,7 +164,12 @@ def stampRegionalModuleGraph(version):
     Core and addon must share one resolved Three URL, including the stamp, so
     a stamped/unstamped pair cannot load as duplicate modules.
     """
-    for rel in REGIONAL_MODULE_GRAPH:
+    model_dir = os.path.join(DIST, "regional_models")
+    model_modules = (
+        [os.path.join("regional_models", name) for name in sorted(os.listdir(model_dir)) if name.endswith(".js")]
+        if os.path.isdir(model_dir) else []
+    )
+    for rel in (*REGIONAL_MODULE_GRAPH, *model_modules):
         path = os.path.join(DIST, rel)
         if not os.path.isfile(path):
             continue
