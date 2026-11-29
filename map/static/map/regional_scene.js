@@ -3,14 +3,17 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
+import { BELT_CLASSES, regionalBeltParts } from "./regional_models/belt.js";
+import { MODEL_MATERIALS } from "./regional_models/registry.js";
 import {
   classifyOccupant,
+  classifySpatialOccupant,
   recipeParts,
-  occupantAabb,
   LEGEND_TEXT,
   visualLegendEntries,
   NEUTRAL_RESERVE_COLOR,
   UNCERTAIN_MARKER_COLOR,
+  shortClassName,
 } from "./regional_forms.js";
 
 const LIVE = {
@@ -132,7 +135,7 @@ function geometryFromPositions(kind, positions) {
   return geom;
 }
 
-function poseMatrix(pose, target) {
+function actorPoseMatrix(pose, target) {
   const tPos = new THREE.Matrix4().makeTranslation(pose[0], pose[1], pose[2]);
   const quat = new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]);
   if (quat.lengthSq() > 0) {
@@ -142,9 +145,13 @@ function poseMatrix(pose, target) {
   }
   const r = new THREE.Matrix4().makeRotationFromQuaternion(quat);
   const sS = new THREE.Matrix4().makeScale(pose[7], pose[8], pose[9]);
+  return target.copy(tPos).multiply(r).multiply(sS);
+}
+
+function reserveMatrix(pose, target) {
   const tOff = new THREE.Matrix4().makeTranslation(pose[13], pose[14], pose[15]);
   const sE = new THREE.Matrix4().makeScale(pose[10], pose[11], pose[12]);
-  return target.copy(tPos).multiply(r).multiply(sS).multiply(tOff).multiply(sE);
+  return actorPoseMatrix(pose, target).multiply(tOff).multiply(sE);
 }
 
 function handedness(pose) {
@@ -223,12 +230,11 @@ export function occupantPaddedZ(model) {
   let zMax = -Infinity;
   model.occupants.forEach((occupant, index) => {
     const pose = model.poses.subarray(index * 16, index * 16 + 16);
-    const typeRow = model.types && model.types[occupant.typeIndex];
-    const classification = classifyOccupant(occupant, typeRow);
-    if (classification.visual === "static-path") {
+    const spatial = classifySpatialOccupant(occupant, pose);
+    if (spatial.kind === "path") {
       return;
     }
-    if (classification.visual === "uncertain-marker") {
+    if (spatial.kind === "origin") {
       const z = pose[2];
       if (Number.isFinite(z)) {
         zMin = Math.min(zMin, z);
@@ -236,7 +242,7 @@ export function occupantPaddedZ(model) {
       }
       return;
     }
-    const aabb = occupantAabb(pose);
+    const aabb = spatial.aabb;
     if (!aabb) {
       return;
     }
@@ -673,7 +679,15 @@ export async function createRegionalScene(options) {
     hudHeader.appendChild(hudActions);
     hud.appendChild(hudHeader);
     hud.appendChild(hudBody);
+    const clearanceControl = document.createElement("label");
+    clearanceControl.className = "regionalSceneClearance";
+    const clearanceToggle = document.createElement("input");
+    clearanceToggle.type = "checkbox";
+    clearanceToggle.checked = true;
+    clearanceControl.appendChild(clearanceToggle);
+    clearanceControl.appendChild(document.createTextNode("Show clearance"));
     root.appendChild(canvas);
+    root.appendChild(clearanceControl);
     root.appendChild(hud);
     root.appendChild(reopenButton);
 
@@ -746,49 +760,54 @@ export async function createRegionalScene(options) {
       const pose = model.poses.subarray(index * 16, index * 16 + 16);
       const typeRow = model.types[occupant.typeIndex];
       const classification = classifyOccupant(occupant, typeRow);
-      const volume = classification.visual === "uncertain-marker" || classification.visual === "static-path"
-        ? null
-        : occupantAabb(pose);
+      const spatial = classifySpatialOccupant(occupant, pose);
       return {
         occupant,
         pose,
         classification,
-        aabb: volume,
+        spatial,
         maskVisible: true,
         zVisible: true,
         drawn: true,
         batchKeys: [],
         matrix: new THREE.Matrix4(),
+        reserveMatrix: new THREE.Matrix4(),
       };
     });
     records.forEach((record) => {
       if (record.classification.visual !== "static-path" && record.classification.visual !== "uncertain-marker") {
-        poseMatrix(record.pose, record.matrix);
+        actorPoseMatrix(record.pose, record.matrix);
+        reserveMatrix(record.pose, record.reserveMatrix);
       }
     });
 
     const solidBatches = new Map();
     const lineParts = [];
-    function obtainSolid(key, positions, color) {
+    function obtainSolid(key, positions, color, opacity = 0.92, space = "reserve") {
       if (solidBatches.has(key)) {
         return solidBatches.get(key);
       }
-      const geom = geometryFromPositions("solid", positions);
+      const batch = { key, kind: "solid", positions, color, opacity, space, mesh: null, indices: [] };
+      solidBatches.set(key, batch);
+      return batch;
+    }
+
+    function createSolidBatch(batch) {
+      const geom = geometryFromPositions("solid", batch.positions);
       ledger.add("geometries", geom, (item) => item.dispose());
       const material = new THREE.MeshLambertMaterial({
-        color,
-        transparent: true,
-        opacity: 0.92,
+        color: batch.color,
+        transparent: batch.opacity < 1,
+        opacity: batch.opacity,
+        depthWrite: batch.opacity >= 0.5,
         side: THREE.DoubleSide,
       });
       ledger.add("materials", material, (item) => item.dispose());
-      const mesh = new THREE.InstancedMesh(geom, material, Math.max(1, records.length));
+      const mesh = new THREE.InstancedMesh(geom, material, batch.indices.length);
       mesh.frustumCulled = false;
       mesh.count = 0;
       scene.add(mesh);
-      const batch = { key, kind: "solid", mesh, indices: [] };
-      solidBatches.set(key, batch);
-      return batch;
+      batch.mesh = mesh;
     }
 
     records.forEach((record, index) => {
@@ -802,17 +821,19 @@ export async function createRegionalScene(options) {
         const isEnvelope = item.name === "envelope" || item.kind === "wire";
         const color = isEnvelope && record.classification.envelope
           ? NEUTRAL_RESERVE_COLOR
-          : record.classification.color;
-        const key = [record.classification.recipeId, item.name, hand, color, item.kind].join("|");
+          : item.color || record.classification.color;
+        const space = item.space || "reserve";
+        const key = [record.classification.recipeId, item.name, space, hand, color, item.kind].join("|");
         record.batchKeys.push(key);
         if (item.kind === "solid") {
-          obtainSolid(key, item.positions, color).indices.push(index);
+          obtainSolid(key, item.positions, color, item.opacity, space).indices.push(index);
         } else {
-          lineParts.push({ index, positions: item.positions, color, key });
+          lineParts.push({ index, positions: item.positions, color, key, space, envelope: item.name === "envelope" });
         }
       });
     });
 
+    solidBatches.forEach(createSolidBatch);
     const formCap = Math.max(3, lineParts.reduce((n, part) => n + part.positions.length, 0));
     const markerCap = Math.max(3, records.length * 3);
     const pathCap = Math.max(3, model.counts.vertices * 6);
@@ -873,6 +894,35 @@ export async function createRegionalScene(options) {
     const pathLines = new THREE.LineSegments(pathGeom, pathMat);
     pathLines.frustumCulled = false;
     scene.add(pathLines);
+
+    // Route-dependent models stay separate from unit-envelope recipes. Build
+    // surfaces from saved fragments once, then reuse buffers for shared filters.
+    const beltSources = new Map();
+    for (let f = 0; f < model.counts.fragments; f++) {
+      const [owner, first, count] = model.fragments.subarray(f * 4, f * 4 + 3);
+      const record = records[owner];
+      if (!record || record.classification.visual !== "static-path" || count < 2
+          || !BELT_CLASSES.includes(shortClassName(record.classification.typePath))) continue;
+      const points = [];
+      for (let i = 0; i < count; i++) {
+        const base = (first + i) * 9;
+        points.push([model.vertices[base], model.vertices[base + 1], model.vertices[base + 2]]);
+      }
+      for (const part of regionalBeltParts(points)) {
+        if (!beltSources.has(part.key)) beltSources.set(part.key, []);
+        beltSources.get(part.key).push({owner, positions:part.positions});
+      }
+    }
+    const beltBatches = Array.from(beltSources, ([key, sources]) => {
+      const geometry = bindDynamicGeometry(sources.reduce((n, part) => n + part.positions.length, 0), false);
+      const material = new THREE.MeshLambertMaterial({color:MODEL_MATERIALS[key], side:THREE.DoubleSide});
+      ledger.add("materials", material, (item) => item.dispose());
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return {mesh, geometry, material, sources};
+    });
+    renderer.localClippingEnabled = true;
 
     let visibilityMask = opts.visibility || {};
     let visualZ = parseVisualZ(opts.visualZ);
@@ -975,12 +1025,12 @@ export async function createRegionalScene(options) {
       records.forEach((record) => {
         const maskVisible = visibilityMask[record.occupant.id] !== false;
         let zVisible = true;
-        if (record.classification.visual === "uncertain-marker") {
+        if (record.spatial.kind === "origin") {
           zVisible = originInZ(record.pose, zClip);
-        } else if (record.classification.visual === "static-path") {
+        } else if (record.spatial.kind === "path") {
           zVisible = zClip == null;
-        } else if (record.aabb) {
-          zVisible = aabbIntersectsZ(record.aabb, zClip);
+        } else if (record.spatial.aabb) {
+          zVisible = aabbIntersectsZ(record.spatial.aabb, zClip);
         }
         record.maskVisible = maskVisible;
         record.zVisible = zVisible;
@@ -992,7 +1042,7 @@ export async function createRegionalScene(options) {
         batch.indices.forEach((index) => {
           const record = records[index];
           if (record.drawn) {
-            batch.mesh.setMatrixAt(count, record.matrix);
+            batch.mesh.setMatrixAt(count, batch.space === "model" ? record.matrix : record.reserveMatrix);
             count++;
           }
         });
@@ -1005,15 +1055,16 @@ export async function createRegionalScene(options) {
       const formCol = [];
       lineParts.forEach((part) => {
         const record = records[part.index];
-        if (!record.drawn) {
+        if (!record.drawn || (part.envelope && !clearanceToggle.checked)) {
           return;
         }
         lineColor.set(part.color);
         const pos = part.positions;
         for (let i = 0; i + 5 < pos.length; i += 6) {
-          scratch.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(record.matrix);
+          const matrix = part.space === "model" ? record.matrix : record.reserveMatrix;
+          scratch.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(matrix);
           formPos.push(scratch.x, scratch.y, scratch.z);
-          scratch.set(pos[i + 3], pos[i + 4], pos[i + 5]).applyMatrix4(record.matrix);
+          scratch.set(pos[i + 3], pos[i + 4], pos[i + 5]).applyMatrix4(matrix);
           formPos.push(scratch.x, scratch.y, scratch.z);
           formCol.push(
             lineColor.r, lineColor.g, lineColor.b,
@@ -1092,10 +1143,31 @@ export async function createRegionalScene(options) {
       writeDynamicBuffers(contactGeom, contactPos, null);
       contacts.visible = contactPos.length > 0;
 
+      beltBatches.forEach((batch) => {
+        const positions = [];
+        batch.sources.forEach((part) => {
+          if (records[part.owner].drawn) {
+            for (const value of part.positions) positions.push(value);
+          }
+        });
+        writeDynamicBuffers(batch.geometry, positions, null);
+        batch.geometry.computeVertexNormals();
+        batch.material.clippingPlanes = zClip ? [
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -zClip.min),
+          new THREE.Plane(new THREE.Vector3(0, 0, -1), zClip.max),
+        ] : [];
+        batch.mesh.visible = positions.length > 0;
+      });
+
       const readout = statusFor(model, records, visibilityMask, visualZ);
       summary.textContent = readout.summary;
       status.textContent = readout.status;
     }
+
+    listen(ledger, clearanceToggle, "change", () => {
+      rebuildDrawing();
+      invalidate();
+    });
 
     applyCameraFit();
     rebuildDrawing();
@@ -1273,6 +1345,8 @@ export async function createRegionalScene(options) {
           summary: summary.textContent,
           status: status.textContent,
           attrAllocs: LIVE.attrAllocs,
+          clearanceVisible: clearanceToggle.checked,
+          formLineVertices: formLineGeom.drawRange.count,
           drawing: {
             form: attrId(formLineGeom),
             marker: attrId(markerGeom),
@@ -1304,15 +1378,28 @@ export async function createRegionalScene(options) {
             label: record.classification.label,
             envelope: record.classification.envelope,
             cue: record.classification.cue,
-            sizeKind: record.classification.sizeKind,
+            sizeKind: record.occupant.sizeKind,
+            spatialKind: record.spatial.kind,
             drawn: record.drawn,
             zVisible: record.zVisible,
             matrix: Array.from(record.matrix.elements),
+            reserveMatrix: Array.from(record.reserveMatrix.elements),
           })),
-          batches: Array.from(solidBatches.values()).map((batch) => ({
-            key: batch.key,
-            kind: batch.kind,
-            count: batch.mesh.count,
+          batches: Array.from(solidBatches.values()).map((batch) => {
+            const instance = batch.mesh.count ? new THREE.Matrix4() : null;
+            if (instance) batch.mesh.getMatrixAt(0, instance);
+            return {
+              key: batch.key,
+              kind: batch.kind,
+              space: batch.space,
+              count: batch.mesh.count,
+              firstInstanceMatrix: instance ? Array.from(instance.elements) : null,
+            };
+          }),
+          beltSurfaces: beltBatches.map((batch) => ({
+            vertices: batch.geometry.drawRange.count,
+            visible: batch.mesh.visible,
+            clippingPlanes: batch.material.clippingPlanes.length,
           })),
         };
       },

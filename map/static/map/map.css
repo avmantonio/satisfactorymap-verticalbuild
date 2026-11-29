@@ -3596,6 +3596,20 @@ body.regional-viewer-active #map {
 .regionalSceneReopen[hidden] {
   display: none;
 }
+.regionalSceneClearance {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
 .regionalSceneReopen {
   position: absolute;
   left: var(--sp-2);
