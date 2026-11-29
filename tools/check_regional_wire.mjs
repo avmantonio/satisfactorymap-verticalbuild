@@ -11,9 +11,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VECTOR_PATH = join(ROOT, "rust_parser", "core", "tests", "fixtures", "regional-scene-v1-vectors.json");
 const CODEC_URL = pathToFileURL(join(ROOT, "map", "static", "map", "regional_codec.js")).href;
 const FORMS_URL = pathToFileURL(join(ROOT, "map", "static", "map", "regional_forms.js")).href;
+const SCENE_URL = pathToFileURL(join(ROOT, "map", "static", "map", "regional_scene.js")).href;
 
 const { decodeRegionalScene } = await import(CODEC_URL);
 const forms = await import(FORMS_URL);
+const { occupantPaddedZ } = await import(SCENE_URL);
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -274,9 +276,9 @@ function capFrame(count) {
 }
 
 const required = {
-  Build_Foundation_8x1_01_C: "grid-floor",
-  Build_Foundation_8x2_01_C: "grid-floor",
-  Build_Foundation_8x4_01_C: "grid-floor",
+  Build_Foundation_8x1_01_C: "foundation-ficsit-1m",
+  Build_Foundation_8x2_01_C: "foundation-ficsit-2m",
+  Build_Foundation_8x4_01_C: "foundation-ficsit-4m",
   Build_Ramp_8x4_01_C: "grid-ramp-reserve",
   Build_Ramp_8x4_Inverted_01_C: "grid-ramp-reserve",
   Build_Wall_8x4_01_C: "wall-panel",
@@ -286,7 +288,6 @@ const required = {
   Build_ConstructorMk1_C: "constructor-cue",
   Build_StorageContainerMk1_C: "storage-cue",
   Build_StorageContainerMk2_C: "storage-cue-mk2",
-  Build_PowerPoleMk1_C: "power-pole-cue",
 };
 for (const [cls, recipe] of Object.entries(required)) {
   check("registry " + cls, forms.recipeIdForClass("/Game/FactoryGame/Buildable/." + cls) === recipe);
@@ -295,6 +296,14 @@ check(
   "no substring match",
   forms.recipeIdForClass("/Game/FactoryGame/Buildable/Build_Foundation_8x1_01_C_Mod") === null,
 );
+{
+  const pole = forms.classifyOccupant(
+    occupant({sizeKind: "clearance-reserve", poseFlags: 7}),
+    typeRow("/X.Build_PowerPoleMk1_C"),
+  );
+  check("power pole without validated pivot keeps reserve fallback",
+    pole.visual === "reserve" && pole.recipeId === "reserve-pending");
+}
 
 function occupant(partial) {
   return Object.assign({
@@ -352,7 +361,7 @@ check(
 {
   const unlisted = forms.classifyOccupant(
     occupant({ sizeKind: "clearance-reserve", poseFlags: 7 }),
-    typeRow("/X.Build_MinerMk1_C"),
+    typeRow("/X.Build_GeneratorNuclear_C"),
   );
   check("unlisted reserve pending", unlisted.visual === "reserve" && unlisted.envelope && unlisted.label.indexOf("pending") >= 0);
 }
@@ -373,65 +382,117 @@ check(
   const a = forms.occupantWorldPoint(pose, [0.5, 0, 0]);
   const b = forms.occupantWorldPoint(flipped, [0.5, 0, 0]);
   check("negative scale flips", Math.abs(a[0] - (-7 + 4)) < 1e-5 && Math.abs(b[0] - (-7 - 4)) < 1e-5, JSON.stringify({ a, b }));
-  const parts = forms.recipeParts("smelter-cue");
-  check("smelter has envelope and chimney", parts.some((p) => p.name === "envelope") && parts.some((p) => p.name === "chimney"));
-  const env = parts.find((p) => p.name === "envelope");
-  const cue = parts.find((p) => p.name === "chimney");
-  function partBox(positions) {
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i + 2 < positions.length; i += 3) {
-      for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], positions[i + k]);
-        max[k] = Math.max(max[k], positions[i + k]);
-      }
-    }
-    return {
-      min,
-      max,
-      size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
-      mid: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
-    };
+}
+
+// The catalogue changes silhouettes, not size authority or unknown-pose policy.
+const { BUILDABLE_MODELS } = await import(new URL('../map/static/map/regional_models/registry.js', import.meta.url));
+for (const model of BUILDABLE_MODELS) {
+  const parts = forms.recipeParts(model.id);
+  const solids = parts.filter(p => p.kind === 'solid');
+  check('authored solids '+model.id, solids.length > 0 && solids.every(p => p.color && p.positions.length >= 9 && p.positions.length % 9 === 0));
+  check('material batching '+model.id, new Set(solids.map(p => p.color)).size === solids.length);
+  const reserveParts = parts.filter(p => p.space === 'reserve');
+  const modelParts = parts.filter(p => p.space === 'model');
+  check('independent reserve remains drawable '+model.id,
+    reserveParts.some(p => p.name === 'envelope' && p.kind === 'wire'));
+  check('reserve geometry remains normalized '+model.id,
+    reserveParts.every(p => p.positions.every(v => Number.isFinite(v) && Math.abs(v) <= .5 + 1e-7)));
+  check('authored geometry has actor-local metres '+model.id,
+    modelParts.length > 0 && modelParts.every(p => p.positions.every(Number.isFinite)));
+  for (const cls of model.classes) {
+    check('catalogue class '+cls, forms.recipeIdForClass('/X.'+cls) === model.id);
+    const row = typeRow('/X.'+cls);
+    const sizeKind = model.sizeKind || 'clearance-reserve';
+    const classified = forms.classifyOccupant(occupant({sizeKind, poseFlags:7}), row);
+    check('retains size authority '+cls, classified.recipeId === model.id && classified.sizeKind === sizeKind);
+    check('unknown scale stays marker '+cls,
+      forms.classifyOccupant(occupant({sizeKind, poseFlags:5, uncertainty:['scale-unknown']}), row).visual === 'uncertain-marker');
+    check('no guessed variant '+cls, forms.recipeIdForClass('/X.'+cls+'_Mod') === null);
   }
-  const namesOf = (id) => forms.recipeParts(id).map((p) => p.name).sort().join(",");
-  check("smelter cue names", namesOf("smelter-cue") === "body,chimney,envelope");
-  check("constructor cue names", namesOf("constructor-cue") === "arm,base,envelope,gantry");
-  check("storage cue names", namesOf("storage-cue") === "body,envelope,ribs");
-  check("power pole cue names", namesOf("power-pole-cue") === "crossbar,envelope,mast");
-  const bodyBox = partBox(parts.find((p) => p.name === "body").positions);
-  const chimneyBox = partBox(cue.positions);
-  const gantryBox = partBox(forms.recipeParts("constructor-cue").find((p) => p.name === "gantry").positions);
-  check(
-    "smelter chimney is a tall offset stack",
-    chimneyBox.size[2] > 0.85
-      && chimneyBox.size[2] > chimneyBox.size[0]
-      && chimneyBox.size[2] > chimneyBox.size[1]
-      && chimneyBox.size[2] > bodyBox.size[2]
-      && chimneyBox.mid[0] > 0.1
-      && chimneyBox.mid[1] > 0.1,
-    JSON.stringify({ chimneyBox, bodyBox }),
-  );
-  check(
-    "constructor gantry is a Y-span bar, not a chimney",
-    gantryBox.size[1] > gantryBox.size[0] * 3
-      && gantryBox.size[1] > gantryBox.size[2]
-      && Math.abs(gantryBox.mid[0]) < 0.05,
-    JSON.stringify(gantryBox),
-  );
-  check(
-    "smelter chimney is not constructor gantry",
-    chimneyBox.size[2] > gantryBox.size[1] * 0.5
-      && chimneyBox.mid[0] > 0
-      && Math.abs(gantryBox.mid[0]) < chimneyBox.mid[0],
-  );
-  const envPt = forms.occupantWorldPoint(flipped, [env.positions[0], env.positions[1], env.positions[2]]);
-  const cuePt = forms.occupantWorldPoint(flipped, [cue.positions[0], cue.positions[1], cue.positions[2]]);
-  const envPos = forms.occupantWorldPoint(pose, [env.positions[0], env.positions[1], env.positions[2]]);
-  check(
-    "scale applies to envelope and cue",
-    Math.abs((envPt[0] - (-7)) + (envPos[0] - (-7))) < 1e-4
-      && Math.abs((cuePt[0] - (-7)) + (forms.occupantWorldPoint(pose, [cue.positions[0], cue.positions[1], cue.positions[2]])[0] - (-7))) < 1e-4,
-  );
+}
+check('glass remains translucent', forms.recipeParts('window-cue').some(p => p.kind === 'solid' && p.opacity < .5));
+check('FICSIT wall retains its orange framed material',
+  forms.recipeParts('wall-panel').some(p => p.name === 'model-orange')
+    && forms.recipeParts('wall-panel').some(p => p.name === 'model-amber'));
+check('industrial container keeps its own form', forms.recipeIdForClass('/X.Build_StorageContainerMk2_C') !== forms.recipeIdForClass('/X.Build_StorageContainerMk1_C'));
+check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Build_Wall_Window_8x4_06_C') === null);
+
+const { regionalBeltParts } = await import(new URL('../map/static/map/regional_models/belt.js', import.meta.url));
+const beltParts = regionalBeltParts([[12,-5,3],[12,2,3],[8,6,5]]);
+check('belt follows saved endpoints', beltParts.length > 0 && beltParts.every(p => Array.from(p.positions).every(Number.isFinite)));
+const bed = beltParts.find(p => p.key === 'black').positions;
+const beltZ = Array.from(bed).filter((v,i) => i % 3 === 2);
+check('belt is Z-up with saved elevation', Math.abs(Math.min(...beltZ)-3) < 1e-6 && Math.abs(Math.max(...beltZ)-5) < 1e-6);
+check('belt has width across route', Math.abs(bed[0]-12) > .5 && Math.abs(bed[1]+5) < 1e-6);
+check('point contact creates no invented belt surface', regionalBeltParts([[1,2,3]]).length === 0);
+for (const [label,points] of [
+  ['short',[[0,0,0],[0,2,0]]],
+  ['long',[[0,0,0],[0,200,0]]],
+  ['steep',[[10,20,-10],[10,21,80]]],
+  ['tight turn',[[0,0,0],[0,5,0],[.1,0,3]]],
+  ['repeated point',[[0,0,0],[0,0,0],[0,5,0]]],
+]) {
+  const parts = regionalBeltParts(points);
+  const lo = [0,1,2].map(k => Math.min(...points.map(p => p[k])));
+  const hi = [0,1,2].map(k => Math.max(...points.map(p => p[k])));
+  check('belt bounded around saved route '+label, parts.every(p => Array.from(p.positions).every((v,i) =>
+    Number.isFinite(v) && v >= lo[i%3]-(i%3===2 ? .261 : .851) && v <= hi[i%3]+(i%3===2 ? .131 : .851))));
+  if (label === 'short' || label === 'long') {
+    const bed = parts.find(p => p.key === 'black').positions;
+    const y = Array.from(bed).filter((v,i) => i%3===1);
+    check('belt length comes from save '+label, Math.abs(Math.max(...y)-Math.min(...y)-hi[1]) < 1e-5);
+  }
+}
+
+for (const height of [1,2,4]) {
+  const recipeId = 'foundation-ficsit-'+height+'m';
+  const parts = forms.recipeParts(recipeId).filter(p => p.space === 'model');
+  const z = parts.flatMap(p => p.positions.filter((v,i) => i%3===2));
+  check('foundation authored thickness '+height+'m',
+    z.length > 0 && Math.abs(Math.max(...z)-Math.min(...z)-height) < 1e-6);
+}
+{
+  const ficsit = forms.recipeParts('foundation-ficsit-1m').map(p => p.name);
+  const concrete = forms.recipeParts('foundation-concrete-1m').map(p => p.name);
+  check('FICSIT foundation reads as framed corrugated module',
+    ficsit.includes('model-rib') && ficsit.includes('model-steel') && ficsit.includes('model-silver'));
+  check('FICSIT and concrete foundation finishes differ',
+    ficsit.join('|') !== concrete.join('|') && !ficsit.includes('model-concrete')
+      && concrete.includes('model-concrete'));
+}
+
+{
+  const reservePose = [20,30,40,0,0,0,1,1,1,1,8,8,4,0,0,2];
+  const resizedReserve = reservePose.slice();
+  resizedReserve[10] = 20;
+  resizedReserve[12] = 12;
+  resizedReserve[13] = 7;
+  const modelPoint = [0,0,8];
+  const modelA = forms.actorWorldPoint(reservePose, modelPoint);
+  const modelB = forms.actorWorldPoint(resizedReserve, modelPoint);
+  const reserveA = forms.occupantWorldPoint(reservePose, [0,0,.5]);
+  const reserveB = forms.occupantWorldPoint(resizedReserve, [0,0,.5]);
+  check('model transform ignores reserve extent and offset',
+    JSON.stringify(modelA) === JSON.stringify(modelB) && JSON.stringify(reserveA) !== JSON.stringify(reserveB));
+}
+
+{
+  const pose = new Float32Array([0,0,0,0,0,0,1,1,1,1,4,6,8,0,0,0]);
+  const source = occupant({sizeKind:'clearance-reserve', poseFlags:7});
+  const spatial = forms.classifySpatialOccupant(source, pose);
+  check('spatial classification uses decoded volume', spatial.kind === 'volume' && !!spatial.aabb);
+  const unknown = forms.classifySpatialOccupant(occupant({sizeKind:'unknown', poseFlags:3}), pose);
+  check('unknown volume keeps origin fallback', unknown.kind === 'origin' && unknown.aabb === null);
+  const path = forms.classifySpatialOccupant(occupant({recordKind:'path', sizeKind:'unknown', poseFlags:3, pathState:'linear'}), pose);
+  check('linear path keeps path spatial rule', path.kind === 'path' && path.aabb === null);
+
+  const domainModel = (typePath) => ({
+    occupants:[source], types:[typeRow(typePath)], poses:pose,
+  });
+  const domainA = occupantPaddedZ(domainModel('/X.Build_SmelterMk1_C'));
+  const domainB = occupantPaddedZ(domainModel('/X.Build_UnlistedReserve_C'));
+  check('visual mapping cannot alter spatial Z domain', JSON.stringify(domainA) === JSON.stringify(domainB),
+    JSON.stringify({domainA,domainB}));
 }
 
 check("legend not color-only", forms.LEGEND_TEXT.indexOf("Named boxes") >= 0);

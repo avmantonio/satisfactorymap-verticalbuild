@@ -12,6 +12,8 @@ import hashlib
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC = os.path.join(REPO, "map", "static", "map")
@@ -117,6 +119,8 @@ def main():
         os.path.join(STATIC, "regional_forms.js"),
         addon,
     ]
+    models = Path(STATIC) / "regional_models"
+    source_modules.extend(str(path) for path in sorted(models.glob("*.js")))
     for path in source_modules:
         if not os.path.isfile(path):
             check("source module " + os.path.basename(path), False)
@@ -158,6 +162,27 @@ def main():
         path = url.split("?", 1)[0]
         return os.path.normpath(os.path.join(os.path.dirname(base_file), path))
 
+    # Walk the whole graph, including each replaceable model and ../vendor imports.
+    pending = [dist_scene, dist_addon]
+    visited = set()
+    nested_urls = []
+    while pending:
+        origin = pending.pop()
+        if origin in visited or not os.path.isfile(origin):
+            continue
+        visited.add(origin)
+        for url in imports_of(read(origin)):
+            if not url.startswith("."):
+                continue
+            nested_urls.append(url)
+            target = resolve(origin, url)
+            check("nested module " + os.path.relpath(target, DIST), os.path.isfile(target))
+            pending.append(target)
+    html_stamp = re.search(r"ui\.css\?v=([0-9a-f]+)", dist_html)
+    check("all nested imports share cache stamp", html_stamp is not None and all(
+        url.endswith("?v=" + html_stamp.group(1)) for url in nested_urls
+    ))
+
     resolved = []
     missing = []
     for url in scene_imports + addon_imports:
@@ -181,12 +206,34 @@ def main():
     html_stamp = re.search(r"ui\.css\?v=([0-9a-f]+)", dist_html)
     check("shared cache stamp", html_stamp is not None and stamps == {html_stamp.group(1)}, (stamps, html_stamp.group(1) if html_stamp else None))
 
-    # Nested invalidation: hash of original (unstamped) graph files is part of
-    # the combined stamp. Changing decoder/forms/adapter/addon bytes changes it.
-    src_hash = hashlib.sha256()
-    for rel in ("regional_codec.js", "regional_forms.js", "regional_scene.js", os.path.join("vendor", "OrbitControls.js")):
-        src_hash.update(read(os.path.join(STATIC, rel)).encode("utf-8"))
-    check("source graph hashed into stamp inputs", src_hash.hexdigest() != "")
+    # Exercise the production stamper: model and shared primitive replacements
+    # must invalidate browser caches, even when classic entry files are unchanged.
+    import build_site
+    saved_dist = build_site.DIST
+    try:
+        def probe_stamp(model_text, primitive_text):
+            with tempfile.TemporaryDirectory(prefix="regional-stamp-") as directory:
+                root = Path(directory)
+                for sub in ("vendor", "pkg", "regional_models"):
+                    (root / sub).mkdir()
+                (root / "index.html").write_text('<link rel="stylesheet" href="ui.css">', encoding="utf-8")
+                (root / "ui.css").write_text("body {}", encoding="utf-8")
+                (root / "regional_scene.js").write_text('import { make } from "./regional_models/smelter.js";', encoding="utf-8")
+                (root / "regional_models" / "smelter.js").write_text(model_text, encoding="utf-8")
+                (root / "regional_models" / "primitives.js").write_text(primitive_text, encoding="utf-8")
+                (root / "vendor" / "three.module.min.js").write_text("export const probe = 1;", encoding="utf-8")
+                build_site.DIST = directory
+                version = build_site.stampAssetVersion()
+                nested = read(root / "regional_models" / "smelter.js")
+                check("parent model import stamped", "../vendor/three.module.min.js?v=" + version in nested)
+                return version
+
+        model_text = 'import * as T from "../vendor/three.module.min.js"; export const make = 1;'
+        original = probe_stamp(model_text, "export const helper = 1;")
+        check("replacing one model invalidates cache", original != probe_stamp(model_text + "\n// replacement", "export const helper = 1;"))
+        check("replacing shared primitive invalidates cache", original != probe_stamp(model_text, "export const helper = 2;"))
+    finally:
+        build_site.DIST = saved_dist
 
     print("\n%d check(s) failed" % len(fails))
     sys.exit(1 if fails else 0)

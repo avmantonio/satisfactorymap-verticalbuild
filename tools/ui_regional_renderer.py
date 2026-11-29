@@ -14,6 +14,8 @@ def run(page, check):
     kit = page.evaluate("""async () => {
       const fails = [];
       const fail = (name, detail) => { fails.push(name + (detail ? ': ' + detail : '')); };
+      const sameMatrix = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 16 && b.length === 16
+        && a.every((value, i) => Math.abs(value - b[i]) < 1e-5);
       const liveZero = (live, label) => {
         const keys = ['canvases','controls','listeners','observers','raf','geometries','materials','renderers','decodedRefs'];
         const leftover = keys.filter((k) => (live && live[k]) > 0);
@@ -66,7 +68,7 @@ def run(page, check):
         if (!(classified[1].visual === 'reserve-cue' && classified[1].envelope && classified[1].cue)) fail('hec09-smelter');
         if (classified[2].visual !== 'uncertain-marker') fail('hec09-scale');
         if (classified[3].visual !== 'static-path') fail('hec09-path');
-        if (formsMod.recipeIdForClass(model.types[2].typePath) !== null) fail('hec09-unlisted-recipe');
+        if (formsMod.recipeIdForClass('/X.Build_GeneratorNuclear_C') !== null) fail('hec09-unlisted-recipe');
 
         const handle = await createRegionalScene({ host, model, visibility: { F1: true, S1: true, U1: true, P1: true } });
         handle.attach();
@@ -84,6 +86,14 @@ def run(page, check):
         if (!smelter || !smelter.envelope || !smelter.cue) fail('hec09-envelope');
         const floor = inspected.occupants.find((row) => row.id === 'F1');
         if (!floor || floor.visual !== 'named-form') fail('hec09-floor-draw');
+        const floorBatches = (inspected.batches || []).filter((row) => row.key
+          && row.key.startsWith('foundation-ficsit-4m|model-'));
+        if (!floor || sameMatrix(floor.matrix, floor.reserveMatrix)
+            || !sameMatrix(floor.reserveMatrix, [8,0,0,0, 0,8,0,0, 0,0,4,0, -4,-4,0,1])
+            || floorBatches.length === 0
+            || floorBatches.some((row) => row.space !== 'model' || !sameMatrix(row.firstInstanceMatrix, floor.matrix))) {
+          fail('model instances use actor pose, not reserve extent/offset', JSON.stringify({ floor, floorBatches }));
+        }
         const canvas = host.querySelector('canvas.regionalSceneCanvas');
         if (!canvas || canvas.getAttribute('aria-label') !== 'Regional 3D view' || canvas.tabIndex < 0) {
           fail('hec08-canvas-a11y');
@@ -142,10 +152,44 @@ def run(page, check):
         if (!smelterDrawn || !smelterDrawn.drawn || !smelterDrawn.cue || smelterDrawn.recipeId !== 'smelter-cue') {
           fail('hec09-smelter-drawn', JSON.stringify(smelterDrawn));
         }
-        const chimneyBatch = (afterDraw.batches || []).find((row) => row.key && row.key.indexOf('smelter-cue|chimney') === 0);
-        const bodyBatch = (afterDraw.batches || []).find((row) => row.key && row.key.indexOf('smelter-cue|body') === 0);
-        if (!chimneyBatch || chimneyBatch.count !== 1 || !bodyBatch || bodyBatch.count !== 1) {
+        const modelBatches = (afterDraw.batches || []).filter((row) => row.key && row.key.indexOf('smelter-cue|model-') === 0);
+        if (modelBatches.length < 3 || modelBatches.some((row) => row.count !== 1)) {
           fail('hec09-smelter-batches', JSON.stringify(afterDraw.batches));
+        }
+        if (!(afterDraw.beltSurfaces || []).some((row) => row.visible && row.vertices > 0)) {
+          fail('catalogue-belt-surfaces', JSON.stringify(afterDraw.beltSurfaces));
+        }
+        handle.setVisibility({ F1: false, S1: true, U1: true, P1: false });
+        if (handle.inspect().beltSurfaces.some((row) => row.visible)) fail('catalogue-belt-filter');
+        handle.setVisibility({ F1: false, S1: true, U1: true, P1: true });
+        // Clearance is a display overlay, not an occupant/category/Z filter.
+        const clearanceToggle = host.querySelector('.regionalSceneClearance input[type="checkbox"]');
+        if (!clearanceToggle || !clearanceToggle.checked) {
+          fail('clearance-default-visible');
+        } else {
+          const baseline = handle.inspect();
+          if (!(baseline.formLineVertices > 0)) fail('clearance-fixture-has-envelope');
+          clearanceToggle.click();
+          const without = handle.inspect();
+          if (without.clearanceVisible || without.formLineVertices !== 0) fail('clearance-hidden');
+          const unaffected = (state, includeCamera = true) => JSON.stringify({
+            occupants: state.occupants, batches: state.batches, belts: state.beltSurfaces,
+            outline: state.outline, camera: includeCamera ? state.camera : null, summary: state.summary,
+            buffers: state.drawing, allocations: state.attrAllocs,
+          });
+          if (unaffected(without) !== unaffected(baseline)) fail('clearance-only-overlay');
+          host.querySelector('[aria-label="Hide scene guide"]').click();
+          if (!clearanceToggle.isConnected || clearanceToggle.closest('[hidden]')) fail('clearance-independent-of-guide');
+          handle.setVisibility({ F1: false, S1: false, U1: true, P1: true });
+          handle.setVisualZ({ min: -3, max: 2 });
+          if (handle.inspect().formLineVertices !== 0) fail('clearance-stays-hidden-after-filters');
+          clearanceToggle.click();
+          if (handle.inspect().formLineVertices !== 0) fail('clearance-respects-filter');
+          handle.setVisibility({ F1: false, S1: true, U1: true, P1: true });
+          handle.setVisualZ({ min: -8, max: 16 });
+          const restored = handle.inspect();
+          if (!restored.clearanceVisible || restored.formLineVertices !== baseline.formLineVertices
+              || unaffected(restored, false) !== unaffected(baseline, false)) fail('clearance-restored');
         }
         const drawing1 = afterDraw.drawing;
         if (afterDraw.attrAllocs !== allocs0) {
@@ -202,7 +246,7 @@ def run(page, check):
 
         // World visual Z vs origin-relative poses (All pole stack / Mk5 belt).
         const oz = 70;
-        const poseLow = new Float32Array([-4, -4, -4, 0, 0, 0, 1, 1, 1, 1, 8, 8, 1, 0, 0, 0]);
+        const poseLow = new Float32Array([-4, -4, -4, 0, 0, 0, 1, -2, 3, .5, 8, 8, 1, 0, 0, 0]);
         const poseHigh = new Float32Array([4, 4, 4, 0, 0, 0, 1, 1, 1, 1, 8, 8, 4, 0, 0, 0]);
         const posePole = new Float32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
         const poseSlope = new Float32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
@@ -254,8 +298,23 @@ def run(page, check):
         if (!(Number.isFinite(zLow) && Number.isFinite(zHigh) && Math.abs(zHigh - zLow) > 7)) {
           fail('hec08-stack-floors-separable', JSON.stringify({ zLow, zHigh }));
         }
-        const floorBatch = (zShown.batches || []).find((row) => row.key && row.key.indexOf('grid-floor') === 0);
-        if (!floorBatch || floorBatch.count !== 2) fail('hec08-stack-floor-batch', JSON.stringify(zShown.batches));
+        const floorModelBatchesZ = (zShown.batches || []).filter((row) => row.key
+          && row.key.startsWith('foundation-ficsit-') && row.key.indexOf('|model-') >= 0);
+        const hasLowFloor = floorModelBatchesZ.some((row) => row.key.startsWith('foundation-ficsit-4m|'));
+        const hasHighFloor = floorModelBatchesZ.some((row) => row.key.startsWith('foundation-ficsit-2m|'));
+        if (!hasLowFloor || !hasHighFloor || floorModelBatchesZ.some((row) => row.count !== 1)) {
+          fail('hec08-stack-floor-model-batches', JSON.stringify(floorModelBatchesZ));
+        }
+        const lowModelBatches = (zShown.batches || []).filter((row) => row.key
+          && row.key.startsWith('foundation-ficsit-4m|model-'));
+        if (!low || !sameMatrix(low.matrix, [
+          -2,0,0,0, 0,3,0,0, 0,0,.5,0, -4,-4,-4,1,
+        ]) || !sameMatrix(low.reserveMatrix, [
+          -16,0,0,0, 0,24,0,0, 0,0,.5,0, -4,-4,-4,1,
+        ]) || lowModelBatches.length === 0
+            || lowModelBatches.some((row) => row.space !== 'model' || !sameMatrix(row.firstInstanceMatrix, low.matrix))) {
+          fail('visual model preserves negative nonuniform actor scale once', JSON.stringify({ low, lowModelBatches }));
+        }
         zHandle.setVisualZ({ min: 200, max: 210 });
         const zHidden = zHandle.inspect();
         if (zHidden.occupants.some((row) => row.drawn)) fail('hec08-world-z-hides', JSON.stringify(zHidden.occupants));
