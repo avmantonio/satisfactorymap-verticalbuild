@@ -20,6 +20,8 @@ game_data/docs.json
 # unpacking game_data.zip. Hand-maintained parser tables live in
 # rust_parser/core/gamedata/ and ARE committed.
 game_data/generated/
+game_data/curated/
+game_data/extractors/*buildable*
 
 # Icon PNGs (regenerate via game_data/extractors/copy_icons.py; kept under map/static/
 # so Flask can serve them). See README.md's "Generating icons" section.
