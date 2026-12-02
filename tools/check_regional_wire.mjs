@@ -279,11 +279,13 @@ const required = {
   Build_Foundation_8x1_01_C: "foundation-ficsit-1m",
   Build_Foundation_8x2_01_C: "foundation-ficsit-2m",
   Build_Foundation_8x4_01_C: "foundation-ficsit-4m",
-  Build_Ramp_8x4_01_C: "grid-ramp-reserve",
-  Build_Ramp_8x4_Inverted_01_C: "grid-ramp-reserve",
+  // 2026-11-30 pack: these ramps left the grid-ramp-reserve fallback for
+  // authored wedge studies (ramps.js).
+  Build_Ramp_8x4_01_C: "ramp-ficsit-4m",
+  Build_Ramp_8x4_Inverted_01_C: "ramp-inverted-ficsit-4m",
   Build_Wall_8x4_01_C: "wall-panel",
   Build_Wall_8x4_02_C: "wall-panel",
-  Build_PillarMiddle_C: "pillar-reserve",
+  Build_PillarMiddle_C: "pillar-big-metal",
   Build_SmelterMk1_C: "smelter-cue",
   Build_ConstructorMk1_C: "constructor-cue",
   Build_StorageContainerMk1_C: "storage-cue",
@@ -301,8 +303,8 @@ check(
     occupant({sizeKind: "clearance-reserve", poseFlags: 7}),
     typeRow("/X.Build_PowerPoleMk1_C"),
   );
-  check("power pole without validated pivot keeps reserve fallback",
-    pole.visual === "reserve" && pole.recipeId === "reserve-pending");
+  check("power pole uses registered authored model",
+    pole.visual === "reserve-cue" && pole.recipeId === "power-pole-mk1");
 }
 
 function occupant(partial) {
