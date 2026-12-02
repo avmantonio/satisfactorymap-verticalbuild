@@ -218,7 +218,12 @@ export const RECIPES = Object.freeze({
     "reserve",
     "Form coverage pending",
     "clearance-reserve",
-    [part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "reserve-pending")],
+    [
+      // Occupancy stays visible without an authored form. The wire is the
+      // same optional clearance overlay used by listed classes.
+      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "reserve-pending"),
+      part("slab", "solid", boxTriangles(UNIT_MIN, UNIT_MAX), "reserve-pending"),
+    ],
   ),
 });
 
@@ -471,7 +476,7 @@ export function classifyOccupant(occupant, typeRow, actorPose) {
       recipeId: "reserve-pending",
       envelope: true,
       label: "Neutral reserve — form coverage pending",
-      summary: "Clearance envelope only. Unlisted class is not guessed into a family form.",
+      summary: "Known clearance volume without a committed form. Not guessed into a family.",
     });
   }
 
@@ -678,7 +683,7 @@ export function visualLegendEntries() {
     { visual: "named-form", structure: "solid grid-piece edges", label: "Named grid slab / ramp-box" },
     { visual: "named-box", structure: "solid approximate box", label: "Named box, form coverage pending" },
     { visual: "reserve-cue", structure: "open wire volume plus inner cue", label: "Reserve + schematic cue" },
-    { visual: "reserve", structure: "open wire volume", label: "Neutral reserve, form coverage pending" },
+    { visual: "reserve", structure: "occupancy box", label: "Neutral reserve, form coverage pending" },
     { visual: "uncertain-marker", structure: "screen-space cross/diamond", label: "Uncertain location marker" },
     { visual: "static-path", structure: "saved trace / approximate belt surface / contact marker", label: "Clipped paths" },
   ];

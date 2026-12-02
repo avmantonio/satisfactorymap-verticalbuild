@@ -372,6 +372,12 @@ check(
     typeRow("/X.Build_GeneratorNuclear_C"),
   );
   check("unlisted reserve pending", unlisted.visual === "reserve" && unlisted.envelope && unlisted.label.indexOf("pending") >= 0);
+  const pendingParts = forms.recipeParts("reserve-pending");
+  check(
+    "unlisted reserve occupancy solid",
+    pendingParts.some((p) => p.name === "slab" && p.kind === "solid")
+      && pendingParts.some((p) => p.name === "envelope" && p.kind === "wire"),
+  );
 }
 {
   const pending = forms.classifyOccupant(
