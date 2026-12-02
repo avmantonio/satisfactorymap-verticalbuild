@@ -679,6 +679,10 @@
     // so Tauri delivers dropped paths via its own event instead of the DOM drop
     // handlers below.
     if (isTauri) {
+      // Same path-load as the native Open dialog and drag-drop. Exposed so
+      // the desktop parity harness can load a fixture without driving the OS
+      // file picker.
+      MapApp.loadSavePath = loadLocalPath;
       setupServerFetch();
     }
     if (isTauri && window.__TAURI__.event) {

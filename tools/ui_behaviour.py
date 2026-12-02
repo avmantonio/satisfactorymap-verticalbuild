@@ -4,9 +4,11 @@
     py tools/ui_behaviour.py --serve --suite 3d
     py tools/ui_behaviour.py --serve --suite hooks renderer
     py tools/ui_behaviour.py --serve --suite stress
+    py tools/ui_behaviour.py --serve --suite coresidence --save map/uploads/BuildITBIIIIIG_210726-231135.sav
+    py tools/ui_behaviour.py --suite tauri
 
 Runs against dist/: build first. Requires Playwright and system Chrome.
-Regional suites use the solo_autosave_1.sav fixture's known coordinates.
+Regional suites other than coresidence use the solo_autosave_1.sav fixture's known coordinates.
 See docs/ui-behaviour-tests.md for scope and maintenance rules.
 """
 
@@ -27,6 +29,8 @@ SUITES = {
     "hooks": "ui_regional_hooks",
     "renderer": "ui_regional_renderer",
     "stress": "ui_regional_stress",
+    "coresidence": "ui_regional_coresidence",
+    "tauri": "ui_regional_tauri",
 }
 
 
@@ -52,7 +56,7 @@ def load_save(page, base_url, save):
     page.wait_for_function(
         "window.SaveClient && SaveClient.isReady() && window.MapApp && "
         "MapApp.layer && MapApp.layer.buckets && MapApp.layer.buckets.length > 0",
-        timeout=300000,
+        timeout=600000,
     )
 
 
@@ -80,10 +84,15 @@ def main():
                         help="default: shell 3d; stress includes 20 visits and injected failures")
     args = parser.parse_args()
     selected = args.suite or ["shell", "3d"]
-    selected = list(SUITES) if "all" in selected else list(dict.fromkeys(selected))
+    selected = (
+        [name for name in SUITES if name != "tauri"] if "all" in selected
+        else list(dict.fromkeys(selected))
+    )
     save = pick_save(args.save, selected)
     base_url = "http://localhost:%d" % args.port
     fails = []
+    browser_suites = [name for name in selected if name != "tauri"]
+    tauri_suites = [name for name in selected if name == "tauri"]
 
     def check(name, ok, detail=""):
         print(("  PASS  " if ok else "  FAIL  ") + name
@@ -93,47 +102,59 @@ def main():
 
     server = None
     try:
-        if args.serve:
+        if args.serve and browser_suites:
             server = subprocess.Popen(
                 [sys.executable, os.path.join(REPO, "tools", "serve_site.py"), str(args.port)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             wait_server(base_url, server)
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            browser = p.chromium.launch(channel="chrome", headless=not args.headed)
-            try:
-                for name in selected:
-                    print("\n=== %s ===" % name, flush=True)
-                    started = time.monotonic()
-                    # Each group gets a fresh context/save: hooks, reset and
-                    # failed scenarios must not contaminate subsequent groups.
-                    page = browser.new_page(viewport={"width": 1600, "height": 900})
-                    errors = []
-                    page.on("pageerror", lambda error: errors.append(str(error)))
-                    page.on("console", lambda msg: errors.append(msg.text)
-                            if msg.type == "error" and "404" not in msg.text
-                            and "Failed to load resource" not in msg.text else None)
-                    def group_check(label, ok, detail=""):
-                        check(name + ": " + label, ok, detail)
+        if browser_suites:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as p:
+                browser = p.chromium.launch(channel="chrome", headless=not args.headed)
+                try:
+                    for name in browser_suites:
+                        print("\n=== %s ===" % name, flush=True)
+                        started = time.monotonic()
+                        # Each group gets a fresh context/save: hooks, reset and
+                        # failed scenarios must not contaminate subsequent groups.
+                        page = browser.new_page(viewport={"width": 1600, "height": 900})
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.on("console", lambda msg: errors.append(msg.text)
+                                if msg.type == "error" and "404" not in msg.text
+                                and "Failed to load resource" not in msg.text else None)
+                        def group_check(label, ok, detail=""):
+                            check(name + ": " + label, ok, detail)
 
-                    try:
-                        module = importlib.import_module(SUITES[name])
-                        if name == "shell":
-                            module.run(page, save, base_url, group_check)
-                        else:
-                            if name == "3d":
-                                module.observe_draws(page)
-                            load_save(page, base_url, save)
-                            module.run(page, group_check)
-                    except Exception as error:
-                        group_check("scenario completed", False, str(error))
-                    finally:
-                        group_check("no JS errors", not errors, errors[:5])
-                        page.close()
-                        print("  %.1fs elapsed" % (time.monotonic() - started), flush=True)
-            finally:
-                browser.close()
+                        try:
+                            module = importlib.import_module(SUITES[name])
+                            if name == "shell":
+                                module.run(page, save, base_url, group_check)
+                            else:
+                                if name == "3d":
+                                    module.observe_draws(page)
+                                load_save(page, base_url, save)
+                                module.run(page, group_check)
+                        except Exception as error:
+                            group_check("scenario completed", False, str(error))
+                        finally:
+                            group_check("no JS errors", not errors, errors[:5])
+                            page.close()
+                            print("  %.1fs elapsed" % (time.monotonic() - started), flush=True)
+                finally:
+                    browser.close()
+        for name in tauri_suites:
+            print("\n=== %s ===" % name, flush=True)
+            started = time.monotonic()
+            def group_check(label, ok, detail=""):
+                check(name + ": " + label, ok, detail)
+            try:
+                module = importlib.import_module(SUITES[name])
+                module.run_suite(save, group_check, headed=args.headed)
+            except Exception as error:
+                group_check("scenario completed", False, str(error))
+            print("  %.1fs elapsed" % (time.monotonic() - started), flush=True)
     finally:
         if server:
             server.terminate()

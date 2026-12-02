@@ -1,0 +1,15 @@
+{
+  "comment": "Named High-density cube from representative-cases.md for Stress trial wasm co-residence. Do not replace if empty — stop and ask. Not an 8,000-occupant hunt. Coordinates are map_highres.png pixels.",
+  "schemaVersion": 1,
+  "save": "map/uploads/BuildITBIIIIIG_210726-231135.sav",
+  "cases": [
+    {
+      "id": "big-high-density-cell",
+      "expect": "nonempty",
+      "source": "representative-cases.md High density: densest 8 m cell near map px (1489, 4441–4476)",
+      "rectMapPx": { "minX": 1484, "maxX": 1494, "minY": 4441, "maxY": 4476 },
+      "cutZM": { "min": -80, "max": 200 },
+      "altitudeCapM": null
+    }
+  ]
+}

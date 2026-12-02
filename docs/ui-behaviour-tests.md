@@ -12,6 +12,7 @@ py tools/ui_behaviour.py --serve --suite 3d
 py tools/ui_behaviour.py --serve --suite hooks renderer
 py tools/ui_behaviour.py --serve --suite stress
 py tools/ui_behaviour.py --serve --suite all
+py tools/ui_behaviour.py --suite tauri
 ```
 
 Omit `--serve` when a server is already running. `--port`, `--headed` and
@@ -27,6 +28,7 @@ Omit `--serve` when a server is already running. `--port`, `--headed` and
 | `hooks` | `ui_regional_hooks.py` | Session stamps, cancellation precedence, healthy edit refusal and shared visibility authority. SaveClient/filter integration changes. |
 | `renderer` | `ui_regional_renderer.py` | Synthetic geometry/forms, nonzero world-Z, clipping, camera bounds, allocation reuse and disposal. Renderer/recipe changes. |
 | `stress` | `ui_regional_stress.py` | Extended real-save integration: placement gates, selection versus membership, edit/undo, empty states, races, context loss, reset and 20 repeated visits. Lifecycle/transport changes or a deliberate extended check. |
+| `tauri` | `ui_regional_tauri.py` | Rebuilt desktop WebView: native `regional_scene` IPC, CSP, enter/exit and 2D restore. Not Chrome-against-localhost. Opt-in; not part of `--suite all`. Parity trial S-03. |
 
 `stress` is intentionally broader than a pure benchmark: it preserves the
 previous extended acceptance checks without making every daily run pay for them.
