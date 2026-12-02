@@ -65,3 +65,11 @@ _Avoid_: membership, Selection, isolation volume
 **Admission count**:
 How many unique occupants the isolation volume would admit to the 3D extract. One per building or path actor. The 8,000 cap is this count, not an FPS or memory guarantee.
 _Avoid_: vertex count, GPU megabytes, wasm heap, FPS budget
+
+**Height grid**:
+A generated table of world Z in centimetres, one sample per XY cell of the map crop. Numbers, not a mesh.
+_Avoid_: treating `map_highres.png` as elevation, a Landscape mesh, a filled voxel lattice
+
+**Surface ground**:
+The isolation-clipped top layer of that grid in the regional 3D visit: one height per cell, so a 100 m mountain is that Z once. Not an Occupant.
+_Avoid_: stacked cubes, Minecraft volume, official Landscape textures, collision ground, whole-save terrain
