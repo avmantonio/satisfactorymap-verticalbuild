@@ -141,8 +141,14 @@ function pipelineSupport(p, heightM = 7) {
     for(const x of [-.11,.11])block(p,'rib',x,poleC,0,.04,poleH,.30);
   }
   if (H >= 2) {
-    slab(p,'orange',0,H - 1.90,0,.40,.28,.40,.06);
-    for(const x of [-.34,.34])strut(p,'rib',[0,H - 2.18,0],[x*.53,H - 1.94,0],.10);
+    const collarH = .28, collarY = poleTop + .10;
+    if (collarY - collarH / 2 >= 0 && collarY + collarH / 2 <= H) {
+      slab(p,'orange',0,collarY,0,.40,collarH,.40,.06);
+    }
+    const strutFrom = poleTop - .18, strutTo = poleTop + .06;
+    if (strutFrom >= 0 && strutTo <= H) {
+      for(const x of [-.34,.34])strut(p,'rib',[0,strutFrom,0],[x*.53,strutTo,0],.10);
+    }
   }
   pipelineHead(p,{center:[0, headY, 0], diameter:headD, depth:1});
 }

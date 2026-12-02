@@ -65,6 +65,7 @@ import {
   makeBeamConcreteRound, makeBeamSupport, makeBeamConnector,
   makeBeamConnectorDouble,
   makeBeamBraided, makeBeamBraidedCluster,
+  BEAM_MIN_LENGTH_M,
 } from './beams.js';
 import { makePowerPoleMk1, makePowerPoleMk2, makePowerPoleMk3 } from './powerPoles.js';
 import {
@@ -394,17 +395,17 @@ const MODEL_DEFINITIONS = [
   // Extensible beams: procedural only from a *saved* BeamLength. Class
   // reference extents (uncertainty class-reserve-length) keep the reserve
   // and do not generate a specimen. axes maps source Z onto actor X.
-  { id:'beam-metal', make:makeBeamMetal, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_C'] },
-  { id:'beam-painted', make:makeBeamPainted, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Painted_C'] },
-  { id:'beam-h', make:makeBeamH, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_H_C'] },
-  { id:'beam-shelf', make:makeBeamShelf, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Shelf_C'] },
-  { id:'beam-cross', make:makeBeamCross, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cross_C'] },
-  { id:'beam-concrete-round', make:makeBeamConcreteRound, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Concrete_C'] },
+  { id:'beam-metal', make:makeBeamMetal, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-metal'], classes:['Build_Beam_C'] },
+  { id:'beam-painted', make:makeBeamPainted, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-painted'], classes:['Build_Beam_Painted_C'] },
+  { id:'beam-h', make:makeBeamH, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-h'], classes:['Build_Beam_H_C'] },
+  { id:'beam-shelf', make:makeBeamShelf, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-shelf'], classes:['Build_Beam_Shelf_C'] },
+  { id:'beam-cross', make:makeBeamCross, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-cross'], classes:['Build_Beam_Cross_C'] },
+  { id:'beam-concrete-round', make:makeBeamConcreteRound, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-concrete-round'], classes:['Build_Beam_Concrete_C'] },
   { id:'beam-support', make:makeBeamSupport, classes:['Build_Beam_Support_C'] },
   { id:'beam-connector', make:makeBeamConnector, classes:['Build_Beam_Connector_C'] },
   { id:'beam-connector-double', make:makeBeamConnectorDouble, classes:['Build_Beam_Connector_Double_C'] },
-  { id:'beam-braided', make:makeBeamBraided, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cable_C'] },
-  { id:'beam-braided-cluster', make:makeBeamBraidedCluster, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cable_Cluster_C'] },
+  { id:'beam-braided', make:makeBeamBraided, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-braided'], classes:['Build_Beam_Cable_C'] },
+  { id:'beam-braided-cluster', make:makeBeamBraidedCluster, axes:'depth-width-height', extendAxis:0, minLengthM:BEAM_MIN_LENGTH_M['beam-braided-cluster'], classes:['Build_Beam_Cable_Cluster_C'] },
   { id:'power-pole-mk1', make:makePowerPoleMk1, classes:['Build_PowerPoleMk1_C'] },
   { id:'power-pole-mk2', make:makePowerPoleMk2, classes:['Build_PowerPoleMk2_C'] },
   { id:'power-pole-mk3', make:makePowerPoleMk3, classes:['Build_PowerPoleMk3_C'] },
@@ -559,6 +560,10 @@ export function modelParts(model, extendM) {
     // Extensible makers take the saved length/height as second argument;
     // every other maker ignores it. Undefined keeps the catalogue default.
     model.make(source, extendM);
+    // Adaptive beams are authored -L/2..+L/2 on study Z, which maps to actor X.
+    // Saved beams occupy actor-local X=0..length (mapdata footprint_for_instance).
+    const startShift = Number.isInteger(model.extendAxis) && model.extendAxis === 0
+      && Number.isFinite(extendM) && extendM > 0 ? extendM / 2 : 0;
     for (const {key,geometry} of source) {
       if (!MODEL_MATERIALS[key]) throw new Error('Unknown model material: '+key);
       const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -569,7 +574,7 @@ export function modelParts(model, extendM) {
         for (let i=0;i<a.length;i+=3) {
           const raw = model.axes === 'depth-width-height'
             ? [a[i+2],a[i],a[i+1]] : [a[i],-a[i+2],a[i+1]];
-          const p = [raw[0]+anchor[0], raw[1]+anchor[1], raw[2]+anchor[2]];
+          const p = [raw[0]+anchor[0]+startShift, raw[1]+anchor[1], raw[2]+anchor[2]];
           for (let k=0;k<3;k++) {
             if (!Number.isFinite(p[k])) throw new Error('Nonfinite model vertex: '+model.id);
             min[k]=Math.min(min[k],p[k]); max[k]=Math.max(max[k],p[k]);

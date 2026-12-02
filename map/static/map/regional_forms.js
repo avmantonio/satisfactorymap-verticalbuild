@@ -263,6 +263,18 @@ function classReserveLength(occupant) {
   return has(occupant && occupant.uncertainty, "class-reserve-length");
 }
 
+export function quantizedExtendM(raw) {
+  if (!Number.isFinite(raw) || !(raw > 0)) {
+    return null;
+  }
+  const lengthM = Math.round(raw * 100) / 100;
+  return lengthM > 0 ? lengthM : null;
+}
+
+export function belowMinExtend(model, lengthM) {
+  return !!(model && Number.isFinite(model.minLengthM) && Number.isFinite(lengthM) && lengthM < model.minLengthM);
+}
+
 function extendArg(model, occupant) {
   if (!model || !occupant) {
     return undefined;
@@ -310,7 +322,7 @@ export function yawAboutActorZ(q) {
   return Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
 }
 
-export function classifyOccupant(occupant, typeRow) {
+export function classifyOccupant(occupant, typeRow, actorPose) {
   const typePath = typeRow && typeRow.typePath ? typeRow.typePath : "";
   const category = typeRow && typeRow.category ? typeRow.category : "Unknown";
   const recipeId = recipeIdForClass(typePath);
@@ -431,6 +443,19 @@ export function classifyOccupant(occupant, typeRow) {
         summary: "Neutral reserve uses class reference size. Saved length/height is unknown, so the adaptive model is not drawn.",
       });
     }
+    if (extendModel && Number.isInteger(extendModel.extendAxis) && actorPose) {
+      const saved = quantizedExtendM(actorPose[10 + extendModel.extendAxis]);
+      if (saved != null && belowMinExtend(extendModel, saved)) {
+        return Object.assign(base, {
+          visual: "reserve",
+          recipeId: mapped.id,
+          envelope: true,
+          cue: false,
+          label: mapped.label,
+          summary: "Saved length is below the authored form minimum. The reserve stays; no degenerate solid is drawn.",
+        });
+      }
+    }
     if (mappedUsable && mapped.expectedSizeKind === "clearance-reserve") {
       return Object.assign(base, {
         visual: "reserve-cue",
@@ -462,7 +487,36 @@ export function recipeParts(recipeId) {
   return rec ? rec.parts : [];
 }
 
+export const EXTENSIBLE_CACHE_LIMIT = 128;
 const extensibleCache = new Map();
+
+function cacheGet(key) {
+  if (!extensibleCache.has(key)) {
+    return undefined;
+  }
+  const value = extensibleCache.get(key);
+  extensibleCache.delete(key);
+  extensibleCache.set(key, value);
+  return value;
+}
+
+function cacheSet(key, value) {
+  if (extensibleCache.has(key)) {
+    extensibleCache.delete(key);
+  }
+  extensibleCache.set(key, value);
+  while (extensibleCache.size > EXTENSIBLE_CACHE_LIMIT) {
+    extensibleCache.delete(extensibleCache.keys().next().value);
+  }
+}
+
+export function clearExtensibleCache() {
+  extensibleCache.clear();
+}
+
+export function extensibleCacheSize() {
+  return extensibleCache.size;
+}
 
 /**
  * Parts for one occupant. Extensible models (extendAxis in the registry)
@@ -492,11 +546,14 @@ export function recipePartsForPose(recipeId, pose, occupant) {
     const variant = liftVariantKey(top);
     const hasVolume = occupant && (occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve");
     const cacheKey = recipeId + "@" + variant + (hasVolume ? "@E" : "@N");
-    if (!extensibleCache.has(cacheKey)) {
-      const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
-      extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, top)]));
+    const hit = cacheGet(cacheKey);
+    if (hit) {
+      return { parts: hit, variant };
     }
-    return { parts: extensibleCache.get(cacheKey), variant };
+    const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
+    const parts = Object.freeze([...envelope, ...modelParts(model, top)]);
+    cacheSet(cacheKey, parts);
+    return { parts, variant };
   }
   if (model && model.needsHeight) {
     const heightM = occupant && occupant.heightM;
@@ -506,30 +563,32 @@ export function recipePartsForPose(recipeId, pose, occupant) {
     const variant = "H" + (Math.round(heightM * 10) / 10).toFixed(1);
     const hasVolume = occupant && (occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve");
     const cacheKey = recipeId + "@" + variant + (hasVolume ? "@E" : "@N");
-    if (!extensibleCache.has(cacheKey)) {
-      const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
-      extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, heightM)]));
+    const hit = cacheGet(cacheKey);
+    if (hit) {
+      return { parts: hit, variant };
     }
-    return { parts: extensibleCache.get(cacheKey), variant };
+    const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
+    const parts = Object.freeze([...envelope, ...modelParts(model, heightM)]);
+    cacheSet(cacheKey, parts);
+    return { parts, variant };
   }
   if (!model || !Number.isInteger(model.extendAxis) || !pose || classReserveLength(occupant)) {
     return { parts: rec.parts, variant: "" };
   }
-  const raw = pose[10 + model.extendAxis];
-  if (!Number.isFinite(raw) || !(raw > 0)) {
-    return { parts: rec.parts, variant: "" };
-  }
-  const lengthM = Math.round(raw * 100) / 100;
-  if (!(lengthM > 0)) {
+  const lengthM = quantizedExtendM(pose[10 + model.extendAxis]);
+  if (lengthM == null || belowMinExtend(model, lengthM)) {
     return { parts: rec.parts, variant: "" };
   }
   const variant = "L" + lengthM.toFixed(2);
   const cacheKey = recipeId + "@" + variant;
-  if (!extensibleCache.has(cacheKey)) {
-    const envelope = rec.parts.filter((item) => item.space === "reserve");
-    extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, lengthM)]));
+  const hit = cacheGet(cacheKey);
+  if (hit) {
+    return { parts: hit, variant };
   }
-  return { parts: extensibleCache.get(cacheKey), variant };
+  const envelope = rec.parts.filter((item) => item.space === "reserve");
+  const parts = Object.freeze([...envelope, ...modelParts(model, lengthM)]);
+  cacheSet(cacheKey, parts);
+  return { parts, variant };
 }
 
 export function normalizeQuat(q) {

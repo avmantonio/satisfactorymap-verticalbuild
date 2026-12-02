@@ -521,6 +521,52 @@ check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Buil
     convDrawn.variant === 'L1.75' && Math.abs((cz.max - cz.min) - 1.75) < 0.08);
   const convTall = poleLayout.conveyorPoleLayout(12);
   check('conveyor pole 12 m is not clamped to 7 m', convTall.H === 12 && convTall.dz === 11);
+
+  for (const h of [2, 2.05]) {
+    const drawn = forms.recipePartsForPose('pipeline-support', posePole(h));
+    const z = modelRange(drawn.parts, 2);
+    check('pipeline support ' + h + ' m stays in [0, H]',
+      z.min >= -1e-3 && z.max <= h + 0.05);
+    check('pipeline support ' + h + ' m matches saved height',
+      drawn.variant === 'L' + h.toFixed(2) && Math.abs((z.max - z.min) - h) < 0.05);
+  }
+
+  const beam12 = modelRange(forms.recipePartsForPose('beam-metal', poseWithExtent(12)).parts, 0);
+  check('12 m beam starts at actor X=0', beam12.min >= -1e-3 && beam12.min < 0.05);
+  check('12 m beam ends at actor X=length', Math.abs(beam12.max - 12) < 0.05);
+  const beam8 = modelRange(forms.recipePartsForPose('beam-metal', poseWithExtent(8)).parts, 0);
+  check('8 m beam is 0..L not centred', beam8.min >= -1e-3 && Math.abs(beam8.max - 8) < 0.05);
+
+  for (const [id, len] of [
+    ['beam-shelf', 0.05],
+    ['beam-painted', 0.05],
+    ['beam-h', 0.05],
+    ['beam-cross', 0.02],
+    ['beam-concrete-round', 0.05],
+    ['beam-braided', 0.02],
+    ['beam-braided-cluster', 0.02],
+  ]) {
+    const tiny = forms.recipePartsForPose(id, poseWithExtent(len));
+    check(id + ' rejects degenerate ' + len + ' m length',
+      tiny.variant === '' && tiny.parts.every((p) => p.space === 'reserve'));
+  }
+  const shortVisual = forms.classifyOccupant(
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7 }),
+    typeRow('/X.Build_Beam_Shelf_C'),
+    poseWithExtent(0.05),
+  );
+  check('degenerate shelf keeps reserve without cue',
+    shortVisual.visual === 'reserve' && shortVisual.envelope && !shortVisual.cue);
+
+  forms.clearExtensibleCache();
+  check('clearExtensibleCache empties', forms.extensibleCacheSize() === 0);
+  for (let i = 0; i < forms.EXTENSIBLE_CACHE_LIMIT + 12; i++) {
+    forms.recipePartsForPose('beam-metal', poseWithExtent(1 + i * 0.01));
+  }
+  check('extensible cache stays bounded',
+    forms.extensibleCacheSize() > 0 && forms.extensibleCacheSize() <= forms.EXTENSIBLE_CACHE_LIMIT);
+  forms.clearExtensibleCache();
+  check('cache clear after fill', forms.extensibleCacheSize() === 0);
 }
 
 const { regionalBeltParts } = await import(new URL('../map/static/map/regional_models/belt.js', import.meta.url));

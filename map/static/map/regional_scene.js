@@ -10,6 +10,7 @@ import {
   classifyOccupant,
   classifySpatialOccupant,
   recipePartsForPose,
+  clearExtensibleCache,
   LEGEND_TEXT,
   visualLegendEntries,
   NEUTRAL_RESERVE_COLOR,
@@ -760,7 +761,7 @@ export async function createRegionalScene(options) {
     const records = model.occupants.map((occupant, index) => {
       const pose = model.poses.subarray(index * 16, index * 16 + 16);
       const typeRow = model.types[occupant.typeIndex];
-      const classification = classifyOccupant(occupant, typeRow);
+      const classification = classifyOccupant(occupant, typeRow, pose);
       const spatial = classifySpatialOccupant(occupant, pose);
       return {
         occupant,
@@ -1382,6 +1383,7 @@ export async function createRegionalScene(options) {
         });
         renderer.renderLists && renderer.renderLists.dispose && renderer.renderLists.dispose();
         ledger.dispose();
+        clearExtensibleCache();
         attached = false;
       },
       inspect() {
@@ -1465,6 +1467,7 @@ export async function createRegionalScene(options) {
     return handle;
   } catch (error) {
     ledger.dispose();
+    clearExtensibleCache();
     throw mapBuildError(error);
   }
 }
