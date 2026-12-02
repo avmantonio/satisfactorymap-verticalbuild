@@ -1,6 +1,7 @@
 // Exact-class form registry. Authored studies, never official game meshes.
 import { BUILDABLE_MODELS, modelParts } from "./regional_models/registry.js";
 import { BELT_CLASSES } from "./regional_models/belt.js";
+import { PIPE_CLASSES } from "./regional_models/pipeline.js";
 
 export const CATEGORY_COLORS = {
   Special: "#e84393",
@@ -94,7 +95,14 @@ function part(name, kind, positions, recipeId, space = "reserve") {
   return Object.freeze({ name, kind, positions: Object.freeze(positions), space });
 }
 
-function recipe(id, family, representation, label, sizeKind, parts) {
+function modelRecipeFlags(model) {
+  const flags = {};
+  if (model.needsTopTransform) flags.needsTopTransform = true;
+  if (model.needsHeight) flags.needsHeight = true;
+  return Object.keys(flags).length ? flags : null;
+}
+
+function recipe(id, family, representation, label, sizeKind, parts, flags) {
   parts.forEach((item) => {
     if (item.space === "reserve") {
       assertUnit(item.positions, id);
@@ -112,6 +120,8 @@ function recipe(id, family, representation, label, sizeKind, parts) {
     expectedSizeKind: sizeKind,
     hasEnvelope: sizeKind !== "path",
     hasCue: parts.some((item) => item.name !== "envelope" && item.name !== "slab"),
+    needsTopTransform: !!(flags && flags.needsTopTransform),
+    needsHeight: !!(flags && flags.needsHeight),
     parts: Object.freeze(parts),
   });
 }
@@ -181,9 +191,12 @@ export const RECIPES = Object.freeze({
     [
       // The source-space reserve stays independently drawable for every solid
       // volume, including named boxes; model dimensions never replace it.
+      // Lifts wait for saved mTopTransform; ladders wait for saved height.
+      // Their static recipes are envelope only.
       part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), model.id),
-      ...modelParts(model),
+      ...(model.needsTopTransform || model.needsHeight ? [] : modelParts(model)),
     ],
+    modelRecipeFlags(model),
   )])),
   "named-box-pending": recipe(
     "named-box-pending",
@@ -236,6 +249,36 @@ function poseKnown(occupant) {
 /**
  * Override order from the coverage spec. SizeKind is never upgraded by a recipe.
  */
+export function validHeightM(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+export function validTopTransform(value) {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const t = value.translationM;
+  const r = value.rotation;
+  if (!Array.isArray(t) || t.length !== 3 || !t.every(Number.isFinite)) {
+    return false;
+  }
+  if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite)) {
+    return false;
+  }
+  if (typeof value.rotationPresent !== "boolean") {
+    return false;
+  }
+  if (value.rotationPresent) {
+    return Math.hypot(r[0], r[1], r[2], r[3]) > 0;
+  }
+  return r[0] === 0 && r[1] === 0 && r[2] === 0 && r[3] === 1;
+}
+
+export function yawAboutActorZ(q) {
+  const [qx, qy, qz, qw] = q;
+  return Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
+}
+
 export function classifyOccupant(occupant, typeRow) {
   const typePath = typeRow && typeRow.typePath ? typeRow.typePath : "";
   const category = typeRow && typeRow.category ? typeRow.category : "Unknown";
@@ -266,14 +309,42 @@ export function classifyOccupant(occupant, typeRow) {
   }
 
   if (occupant.recordKind === "path" && occupant.pathState === "linear") {
-    const belt = BELT_CLASSES.includes(shortClassName(typePath));
+    const short = shortClassName(typePath);
+    const belt = BELT_CLASSES.includes(short);
+    const pipe = PIPE_CLASSES.includes(short);
     return Object.assign(base, {
       visual: "static-path",
       recipeId: "static-path",
-      label: belt ? "Approximate belt along saved samples" : "Clipped linear trace",
+      label: belt ? "Approximate belt along saved samples" : pipe ? "Approximate pipe along saved samples" : "Clipped linear trace",
       summary: belt
         ? "Saved centreline with approximate belt width; not measured cross-section or connection validation."
-        : "Straight segments between saved samples. Not a measured cross-section.",
+        : pipe
+          ? "Saved centreline with fixed cross-section; not measured diameter or connection validation."
+          : "Straight segments between saved samples. Not a measured cross-section.",
+    });
+  }
+
+  if (mapped && mapped.needsTopTransform && validTopTransform(occupant.topTransform)) {
+    const hasVolume = occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve";
+    return Object.assign(base, {
+      visual: occupant.sizeKind === "clearance-reserve" ? "reserve-cue" : "named-form",
+      recipeId: mapped.id,
+      envelope: hasVolume,
+      cue: true,
+      label: mapped.label,
+      summary: "Column and heads follow saved mTopTransform. Class volume does not size the model.",
+    });
+  }
+
+  if (mapped && mapped.needsHeight && validHeightM(occupant.heightM)) {
+    const hasVolume = occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve";
+    return Object.assign(base, {
+      visual: occupant.sizeKind === "clearance-reserve" ? "reserve-cue" : "named-form",
+      recipeId: mapped.id,
+      envelope: hasVolume,
+      cue: true,
+      label: mapped.label,
+      summary: "Rails and rungs follow saved mNumSegments × MeshHeight. Class volume does not size the model.",
     });
   }
 
@@ -286,8 +357,12 @@ export function classifyOccupant(occupant, typeRow) {
     });
   }
 
+  const mappedUsable = mapped
+    && (!mapped.needsTopTransform || validTopTransform(occupant.topTransform))
+    && (!mapped.needsHeight || validHeightM(occupant.heightM));
+
   if (occupant.sizeKind === "named-box") {
-    if (mapped && mapped.expectedSizeKind === "named-box") {
+    if (mappedUsable && mapped.expectedSizeKind === "named-box") {
       return Object.assign(base, {
         visual: "named-form",
         recipeId: mapped.id,
@@ -307,7 +382,7 @@ export function classifyOccupant(occupant, typeRow) {
   }
 
   if (occupant.sizeKind === "clearance-reserve") {
-    if (mapped && mapped.expectedSizeKind === "clearance-reserve") {
+    if (mappedUsable && mapped.expectedSizeKind === "clearance-reserve") {
       return Object.assign(base, {
         visual: "reserve-cue",
         recipeId: mapped.id,
@@ -336,6 +411,77 @@ export function classifyOccupant(occupant, typeRow) {
 export function recipeParts(recipeId) {
   const rec = RECIPES[recipeId];
   return rec ? rec.parts : [];
+}
+
+const MODEL_BY_ID = new Map(BUILDABLE_MODELS.map((model) => [model.id, model]));
+const extensibleCache = new Map();
+
+/**
+ * Parts for one occupant. Extensible models (extendAxis in the registry,
+ * today the beams) are regenerated procedurally from the saved length the
+ * parser already carried into the reserve extent (pose[10..12]); the
+ * cross-section keeps its base form and only spanning members grow. Lifts
+ * regenerate from occupant.topTransform (saved mTopTransform) instead of
+ * the reserve; ladders regenerate from occupant.heightM (mNumSegments ×
+ * MeshHeight). Missing/malformed extras keep the envelope-only recipe.
+ * The reserve envelope part is shared with the static recipe and never varies.
+ * Lengths are quantized to 0.1 m so batching/caching stays bounded.
+ */
+function liftVariantKey(top) {
+  const qcm = (v) => (Math.round(v * 100) / 100).toFixed(2);
+  const yaw = top.rotationPresent ? yawAboutActorZ(top.rotation) : 0;
+  const y = (Math.round(yaw * 1000) / 1000).toFixed(3);
+  return "T" + qcm(top.translationM[0]) + "," + qcm(top.translationM[1]) + "," + qcm(top.translationM[2])
+    + "Y" + y + "R" + (top.rotationPresent ? "1" : "0");
+}
+
+export function recipePartsForPose(recipeId, pose, occupant) {
+  const rec = RECIPES[recipeId];
+  if (!rec) return { parts: [], variant: "" };
+  const model = MODEL_BY_ID.get(recipeId);
+  if (model && model.needsTopTransform) {
+    const top = occupant && occupant.topTransform;
+    if (!validTopTransform(top)) {
+      return { parts: rec.parts, variant: "" };
+    }
+    const variant = liftVariantKey(top);
+    const hasVolume = occupant && (occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve");
+    const cacheKey = recipeId + "@" + variant + (hasVolume ? "@E" : "@N");
+    if (!extensibleCache.has(cacheKey)) {
+      const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
+      extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, top)]));
+    }
+    return { parts: extensibleCache.get(cacheKey), variant };
+  }
+  if (model && model.needsHeight) {
+    const heightM = occupant && occupant.heightM;
+    if (!validHeightM(heightM)) {
+      return { parts: rec.parts, variant: "" };
+    }
+    const variant = "H" + (Math.round(heightM * 10) / 10).toFixed(1);
+    const hasVolume = occupant && (occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve");
+    const cacheKey = recipeId + "@" + variant + (hasVolume ? "@E" : "@N");
+    if (!extensibleCache.has(cacheKey)) {
+      const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
+      extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, heightM)]));
+    }
+    return { parts: extensibleCache.get(cacheKey), variant };
+  }
+  if (!model || !Number.isInteger(model.extendAxis) || !pose) {
+    return { parts: rec.parts, variant: "" };
+  }
+  const raw = pose[10 + model.extendAxis];
+  if (!Number.isFinite(raw) || !(raw > 0)) {
+    return { parts: rec.parts, variant: "" };
+  }
+  const lengthM = Math.round(Math.min(40, Math.max(1, raw)) * 10) / 10;
+  const variant = "L" + lengthM.toFixed(1);
+  const cacheKey = recipeId + "@" + variant;
+  if (!extensibleCache.has(cacheKey)) {
+    const envelope = rec.parts.filter((item) => item.space === "reserve");
+    extensibleCache.set(cacheKey, Object.freeze([...envelope, ...modelParts(model, lengthM)]));
+  }
+  return { parts: extensibleCache.get(cacheKey), variant };
 }
 
 export function normalizeQuat(q) {

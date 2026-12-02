@@ -61,7 +61,10 @@ import {
   makePillarSupportBig, makePillarSupportSmall,
 } from './pillars.js';
 import {
-  makeBeamSupport, makeBeamConnector, makeBeamConnectorDouble,
+  makeBeamMetal, makeBeamPainted, makeBeamH, makeBeamShelf, makeBeamCross,
+  makeBeamConcreteRound, makeBeamSupport, makeBeamConnector,
+  makeBeamConnectorDouble,
+  makeBeamBraided, makeBeamBraidedCluster,
 } from './beams.js';
 import { makePowerPoleMk1, makePowerPoleMk2, makePowerPoleMk3 } from './powerPoles.js';
 import {
@@ -80,7 +83,10 @@ import {
 import {
   makePipelineValve, makePipelineWallHole, makePipelineFloorHole,
   makePipelineStackableSupport, makeConveyorStackablePole,
+  makePipelineSupport, makeConveyorPole,
 } from './pipeSupport.js';
+import { make as makeLift } from './lift.js';
+import { make as makeLadder } from './ladder.js';
 import { makeGeothermalGenerator, makeCoalGenerator } from './newPower.js';
 import { makeFuelGenerator, makeFreightPlatform } from './powerRail.js';
 
@@ -346,8 +352,24 @@ const MODEL_DEFINITIONS = [
   ] },
   // The catalogue glazing is a full frame. Other window patterns keep their fallback.
   { id:'window-cue', make:window, axes:'depth-width-height', classes:['Build_Wall_Window_Thin_8x4_01_C'] },
-  // Exact-class architectural and logistics studies. Unlisted variants
-  // keep fallback. The authored model never replaces reserve size.
+  // Conveyor lifts: visual column/heads follow saved mTopTransform. The
+  // class has no named/clearance volume, so occupancy stays origin-only.
+  // make() without a validated top transform yields no model.
+  { id:'lift', make:makeLift, sizeKind:'clearance-reserve', needsTopTransform:true, classes:[
+    'Build_ConveyorLiftMk1_C','Build_ConveyorLiftMk2_C','Build_ConveyorLiftMk3_C',
+    'Build_ConveyorLiftMk4_C','Build_ConveyorLiftMk5_C','Build_ConveyorLiftMk6_C',
+  ] },
+  // Ladder: visual rails/rungs follow saved mNumSegments × MeshHeight.
+  // Class has Width only and no clearance, so occupancy stays origin-only.
+  // make() without a validated height yields the catalogue specimen in
+  // studio tools; live scenes never call it that way.
+  { id:'ladder', make:makeLadder, needsHeight:true, classes:['Build_Ladder_C'] },
+  // Simple architectural/structural studies transferred 2026-11-29 from
+  // verticalbuild-visor3d-2026-11-29.zip (see models_manifest.json). Exact
+  // classes only; unlisted finishes/variants keep their fallback. The
+  // authored model never replaces the reserve size authority. Extensible
+  // beams are procedural in the saved length carried by the reserve
+  // extent.
   { id:'walkway-straight', make:makeWalkwayStraight, classes:['Build_WalkwayStraight_C'] },
   { id:'walkway-corner', make:makeWalkwayCorner, classes:['Build_WalkwayTrun_C'] },
   { id:'walkway-ramp', make:makeWalkwayRamp, classes:['Build_WalkwayRamp_C'] },
@@ -368,9 +390,20 @@ const MODEL_DEFINITIONS = [
   { id:'pillar-small-frame', make:makePillarSmallFrame, classes:['Build_Pillar_Small_Frame_C'] },
   { id:'pillar-support-big', make:makePillarSupportBig, classes:['Build_PillarBase_C'] },
   { id:'pillar-support-small', make:makePillarSupportSmall, classes:['Build_PillarBase_Small_C'] },
+  // Extensible beams: procedural in the saved length. axes maps the source
+  // length (Z) onto actor X, which is the reserve-extent axis that carries
+  // the decoded BeamLength (see regional_forms.recipePartsForPose).
+  { id:'beam-metal', make:makeBeamMetal, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_C'] },
+  { id:'beam-painted', make:makeBeamPainted, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Painted_C'] },
+  { id:'beam-h', make:makeBeamH, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_H_C'] },
+  { id:'beam-shelf', make:makeBeamShelf, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Shelf_C'] },
+  { id:'beam-cross', make:makeBeamCross, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cross_C'] },
+  { id:'beam-concrete-round', make:makeBeamConcreteRound, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Concrete_C'] },
   { id:'beam-support', make:makeBeamSupport, classes:['Build_Beam_Support_C'] },
   { id:'beam-connector', make:makeBeamConnector, classes:['Build_Beam_Connector_C'] },
   { id:'beam-connector-double', make:makeBeamConnectorDouble, classes:['Build_Beam_Connector_Double_C'] },
+  { id:'beam-braided', make:makeBeamBraided, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cable_C'] },
+  { id:'beam-braided-cluster', make:makeBeamBraidedCluster, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Cable_Cluster_C'] },
   { id:'power-pole-mk1', make:makePowerPoleMk1, classes:['Build_PowerPoleMk1_C'] },
   { id:'power-pole-mk2', make:makePowerPoleMk2, classes:['Build_PowerPoleMk2_C'] },
   { id:'power-pole-mk3', make:makePowerPoleMk3, classes:['Build_PowerPoleMk3_C'] },
@@ -401,6 +434,9 @@ const MODEL_DEFINITIONS = [
   { id:'pipeline-stackable-support', make:makePipelineStackableSupport, classes:['Build_PipeSupportStackable_C'] },
   { id:'conveyor-stackable-pole', make:makeConveyorStackablePole, classes:['Build_ConveyorPoleStackable_C'] },
   { id:'hypertube-stackable-support', make:makeHypertubeStackableSupport, classes:['Build_HyperPoleStackable_C'] },
+  // extendAxis 2 = pose[12] = clearance Z (saved mHeight), not depth.
+  { id:'pipeline-support', make:makePipelineSupport, extendAxis:2, classes:['Build_PipelineSupport_C'] },
+  { id:'conveyor-pole', make:makeConveyorPole, extendAxis:2, classes:['Build_ConveyorPole_C'] },
   ...RAMP_DEFINITIONS,
   ...QUARTER_DEFINITIONS,
   // Walls (clearance-reserve): axes depth-width-height like wall-panel so
@@ -509,7 +545,7 @@ export const BUILDABLE_MODELS = Object.freeze(MODEL_DEFINITIONS.map((model) => O
  * named box or clearance reserve. Axis conversion and actor anchoring are the
  * only local transforms applied here.
  */
-export function modelParts(model) {
+export function modelParts(model, extendM) {
   const source = [];
   const groups = new Map();
   const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity];
@@ -518,7 +554,9 @@ export function modelParts(model) {
     throw new Error('Invalid actor-local model anchor: '+model.id);
   }
   try {
-    model.make(source);
+    // Extensible makers take the saved length/height as second argument;
+    // every other maker ignores it. Undefined keeps the catalogue default.
+    model.make(source, extendM);
     for (const {key,geometry} of source) {
       if (!MODEL_MATERIALS[key]) throw new Error('Unknown model material: '+key);
       const flat = geometry.index ? geometry.toNonIndexed() : geometry;

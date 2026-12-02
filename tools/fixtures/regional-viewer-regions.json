@@ -21,7 +21,8 @@
     {
       "id": "solo-flow-passthrough",
       "expect": "nonempty",
-      "require": ["unknown-size"],
+      "require": [],
+      "comment": "Passthroughs now carry curated clearance-reserve; unknown-size is no longer expected here. Lifts elsewhere still exercise sizeKind=unknown.",
       "rectMapPx": { "minX": 4446, "maxX": 4508, "minY": 6770, "maxY": 6832 },
       "cutZM": { "min": -30, "max": 80 },
       "altitudeCapM": null

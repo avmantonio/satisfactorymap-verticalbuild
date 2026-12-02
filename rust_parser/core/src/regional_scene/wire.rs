@@ -37,6 +37,8 @@ pub struct OccupantRow {
     pub pose_flags: u8,
     pub path_state: PathState,
     pub uncertainty: Vec<String>,
+    pub top_transform: Option<super::TopTransform>,
+    pub height_m: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -237,12 +239,48 @@ fn compact_metadata(input: &SceneFrameInput) -> Result<Vec<u8>, RegionalError> {
             o.insert("poseFlags".into(), json!(row.pose_flags as i64));
             o.insert("pathState".into(), json!(row.path_state.as_str()));
             o.insert("uncertainty".into(), json!(row.uncertainty));
+            o.insert("topTransform".into(), encode_top_transform(row.top_transform.as_ref()));
+            o.insert(
+                "heightM".into(),
+                match row.height_m {
+                    None => Value::Null,
+                    Some(h) => super::json_number(h),
+                },
+            );
             Value::Object(o)
         })
         .collect();
     meta.insert("occupants".into(), Value::Array(occupants));
     serde_json::to_vec(&Value::Object(meta))
         .map_err(|_| RegionalError::source_data_invalid(Some(input.request_id.clone()), None))
+}
+
+fn encode_top_transform(top: Option<&super::TopTransform>) -> Value {
+    match top {
+        None => Value::Null,
+        Some(t) => {
+            let mut o = Map::new();
+            o.insert(
+                "translationM".into(),
+                Value::Array(vec![
+                    json_number(t.translation_m[0]),
+                    json_number(t.translation_m[1]),
+                    json_number(t.translation_m[2]),
+                ]),
+            );
+            o.insert(
+                "rotation".into(),
+                Value::Array(vec![
+                    json_number(t.rotation[0]),
+                    json_number(t.rotation[1]),
+                    json_number(t.rotation[2]),
+                    json_number(t.rotation[3]),
+                ]),
+            );
+            o.insert("rotationPresent".into(), json!(t.rotation_present));
+            Value::Object(o)
+        }
+    }
 }
 
 fn put_u32(buf: &mut [u8], off: usize, value: u32) {
@@ -472,6 +510,8 @@ fn encode_admitted(
             pose_flags: flags,
             path_state: row.path_state,
             uncertainty: row.uncertainty.iter().map(|u| u.as_str().to_string()).collect(),
+            top_transform: row.record.top_transform.clone(),
+            height_m: row.record.height_m,
         });
     }
 

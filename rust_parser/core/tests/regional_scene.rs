@@ -8,13 +8,14 @@ use sav_core::object::ClassTables;
 use sav_core::regional_scene::membership::{admit, Aabb};
 use sav_core::regional_scene::wire::{OccupantRow, SceneFrameInput, TypeRow};
 use sav_core::regional_scene::{
-    classify_volume, encode_scene_frame, encoded_frame_size, extract_from_records, is_regional_class,
-    read_lightweight_scale, regional_scene, LocalVolume, PathGeom, PathState, PathVertex, RecordKind,
-    RegionalErrorCode, RegionalRequest, SizeKind, SourceKind, SourceRecord, ADMISSION_LIMIT,
-    MAX_FRAME_BYTES,
+    assemble_ladder_height_m, assemble_top_transform, classify_volume, encode_scene_frame,
+    encoded_frame_size, extract_from_records, is_conveyor_lift_class, is_ladder_class, is_regional_class,
+    read_lightweight_scale, regional_scene, visit_source_records,
+    LocalVolume, PathGeom, PathState, PathVertex, RecordKind, RegionalErrorCode, RegionalRequest,
+    RelativeRotation, SizeKind, SourceKind, SourceRecord, TopTransform, ADMISSION_LIMIT, MAX_FRAME_BYTES,
 };
 use sav_core::store::Header;
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
@@ -42,6 +43,8 @@ fn origin_occupant(id: &str, position_m: [f64; 3], volume: Option<LocalVolume>) 
         scale: Some([1.0, 1.0, 1.0]),
         volume,
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     }
 }
 
@@ -100,6 +103,29 @@ fn parse_path_state(s: &str) -> PathState {
     }
 }
 
+fn parse_top_transform(value: &Value) -> Option<TopTransform> {
+    if value.is_null() {
+        return None;
+    }
+    let obj = value.as_object().expect("topTransform object");
+    let t = obj["translationM"].as_array().unwrap();
+    let r = obj["rotation"].as_array().unwrap();
+    Some(TopTransform {
+        translation_m: [
+            t[0].as_f64().unwrap(),
+            t[1].as_f64().unwrap(),
+            t[2].as_f64().unwrap(),
+        ],
+        rotation: [
+            r[0].as_f64().unwrap(),
+            r[1].as_f64().unwrap(),
+            r[2].as_f64().unwrap(),
+            r[3].as_f64().unwrap(),
+        ],
+        rotation_present: obj["rotationPresent"].as_bool().unwrap(),
+    })
+}
+
 fn f32_row(values: &[Value], n: usize) -> Vec<f32> {
     assert_eq!(values.len(), n);
     values.iter().map(|v| v.as_f64().unwrap() as f32).collect()
@@ -138,6 +164,12 @@ fn encode_vector(vector: &Value) -> Vec<u8> {
                 .iter()
                 .map(|v| v.as_str().unwrap().to_string())
                 .collect(),
+            top_transform: parse_top_transform(&row["topTransform"]),
+            height_m: if row["heightM"].is_null() {
+                None
+            } else {
+                Some(row["heightM"].as_f64().unwrap())
+            },
         })
         .collect();
     let poses = vector["poses"]
@@ -277,6 +309,7 @@ fn a001_foundation_is_named_box_with_unfloored_offset() {
     let volume = classify_volume(
         "/Game/FactoryGame/Buildable/Building/Foundation/Build_Foundation_8x4_01.Build_Foundation_8x4_01_C",
         None,
+        None,
     )
     .unwrap();
     assert_eq!(volume.size_kind, SizeKind::NamedBox);
@@ -295,6 +328,8 @@ fn a001_zero_scale_is_readable_not_unit() {
         scale: Some([0.0, 0.0, 0.0]),
         volume: Some(named_box([8.0, 8.0, 4.0], [0.0, 0.0, 2.0])),
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     let admitted = admit(&rec, region_box()).unwrap().unwrap();
     assert_eq!(admitted.record.scale, Some([0.0, 0.0, 0.0]));
@@ -312,6 +347,8 @@ fn a002_rotated_scaled_offset_box_and_origin_only_unknowns() {
         scale: Some([2.0, 1.0, 1.0]),
         volume: Some(named_box([4.0, 2.0, 2.0], [1.0, 0.0, 0.0])),
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     assert!(admit(&rec, region_box()).unwrap().is_some());
 
@@ -324,6 +361,8 @@ fn a002_rotated_scaled_offset_box_and_origin_only_unknowns() {
         scale: Some([1.0, 1.0, 1.0]),
         volume: Some(named_box([2.0, 2.0, 2.0], [0.0, 0.0, 0.0])),
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     assert!(admit(&outside, region_box()).unwrap().is_none());
 
@@ -336,6 +375,8 @@ fn a002_rotated_scaled_offset_box_and_origin_only_unknowns() {
         scale: None,
         volume: Some(named_box([20.0, 20.0, 20.0], [0.0, 0.0, 0.0])),
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     let admitted = admit(&unknown_inside, region_box()).unwrap().unwrap();
     assert!(admitted.uncertainty.iter().any(|u| u.as_str() == "scale-unknown"));
@@ -370,6 +411,8 @@ fn a002_closed_contacts_slab_and_path_fragments() {
             PathVertex { world_m: [0.0, 0.0, 0.0], arrive_m: None, leave_m: None },
             PathVertex { world_m: [0.0, 0.0, 10.0], arrive_m: None, leave_m: Some([0.0, 0.0, 1.0]) },
         ]]),
+        top_transform: None,
+        height_m: None,
     };
     let admitted = admit(&path, slab).unwrap().unwrap();
     assert_eq!(admitted.path_state, PathState::Linear);
@@ -450,6 +493,8 @@ fn a002_leave_reenter_without_outside_chord_is_two_fragments() {
             PathVertex { world_m: [20.0, 5.0, 5.0], arrive_m: None, leave_m: None },
             PathVertex { world_m: [1.0, 9.0, 5.0], arrive_m: None, leave_m: None },
         ]]),
+        top_transform: None,
+        height_m: None,
     };
     let admitted = admit(&reenter, cube).unwrap().unwrap();
     assert_eq!(
@@ -483,6 +528,8 @@ fn a002_negative_scale_and_unavailable_path() {
         scale: Some([-1.0, 1.0, 1.0]),
         volume: Some(named_box([4.0, 4.0, 4.0], [1.0, 0.0, 0.0])),
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     assert!(admit(&rec, region_box()).unwrap().is_some());
 
@@ -495,6 +542,8 @@ fn a002_negative_scale_and_unavailable_path() {
         scale: Some([1.0, 1.0, 1.0]),
         volume: None,
         path: PathGeom::Unavailable,
+        top_transform: None,
+        height_m: None,
     };
     let admitted = admit(&unavailable, region_box()).unwrap().unwrap();
     assert_eq!(admitted.path_state, PathState::Unavailable);
@@ -631,6 +680,8 @@ fn a003_path_under_occupant_cap_rejects_before_vertex_buffers() {
         scale: Some([1.0, 1.0, 1.0]),
         volume: None,
         path: PathGeom::Linear(vec![chain]),
+        top_transform: None,
+        height_m: None,
     }];
     let (result, trace) = extract_from_records(&records, &request);
     let err = result.expect_err("oversized path must refuse");
@@ -666,6 +717,8 @@ fn a003_disjoint_empty_and_invalid_origin() {
         scale: Some([1.0, 1.0, 1.0]),
         volume: None,
         path: PathGeom::NotPath,
+        top_transform: None,
+        height_m: None,
     };
     let request = RegionalRequest::from_json(
         r#"{"schemaVersion":1,"requestId":"regional:nan","xyM":{"minX":0,"maxX":16,"minY":0,"maxY":16},"cutZM":{"min":0,"max":20},"altitudeCapM":null}"#,
@@ -740,4 +793,284 @@ fn a001_store_reader_flags_lightweight_scale_and_excludes_hidden() {
     .unwrap();
     assert!(buildable > 0);
     let _ = (hidden, lightweight);
+}
+
+#[test]
+fn lift_top_transform_omitted_rotation_is_identity() {
+    assert!(is_conveyor_lift_class("Build_ConveyorLiftMk6_C"));
+    assert!(!is_conveyor_lift_class("Build_ConveyorLiftMk7_C"));
+    let omitted = assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, 400.0]),
+        RelativeRotation::Omitted,
+    )
+    .unwrap();
+    assert_eq!(omitted.translation_m, [0.0, 0.0, 4.0]);
+    assert_eq!(omitted.rotation, [0.0, 0.0, 0.0, 1.0]);
+    assert!(!omitted.rotation_present);
+
+    let present = assemble_top_transform(
+        "Build_ConveyorLiftMk4_C",
+        Some([162.2, 37.0, -4800.0]),
+        RelativeRotation::Present([0.0, 0.0, -1.0, 0.0]),
+    )
+    .unwrap();
+    assert!((present.translation_m[0] - 1.622).abs() < 1e-12);
+    assert_eq!(present.translation_m[2], -48.0);
+    assert!(present.rotation_present);
+
+    assert!(assemble_top_transform(
+        "Build_SmelterMk1_C",
+        Some([0.0, 0.0, 400.0]),
+        RelativeRotation::Omitted,
+    )
+    .is_none());
+    assert!(assemble_top_transform("Build_ConveyorLiftMk1_C", None, RelativeRotation::Omitted).is_none());
+    assert!(assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, f64::NAN]),
+        RelativeRotation::Omitted,
+    )
+    .is_none());
+    assert!(assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, 400.0]),
+        RelativeRotation::Present([0.0, 0.0, 0.0, 0.0]),
+    )
+    .is_none());
+}
+
+#[test]
+fn lift_top_transform_does_not_change_admission() {
+    let volume = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk1/Build_ConveyorLiftMk1.Build_ConveyorLiftMk1_C",
+        None,
+        None,
+    );
+    assert!(volume.is_none(), "lift class volume must stay unknown");
+
+    let mut inside = origin_occupant("lift-in", [8.0, 8.0, 10.0], None);
+    inside.top_transform = assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, 70_000.0]),
+        RelativeRotation::Omitted,
+    );
+    assert!(admit(&inside, region_box()).unwrap().is_some());
+
+    let mut outside = origin_occupant("lift-out", [40.0, 40.0, 10.0], None);
+    outside.top_transform = assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, -400.0]),
+        RelativeRotation::Omitted,
+    );
+    assert!(admit(&outside, region_box()).unwrap().is_none());
+}
+
+#[test]
+fn lift_top_transform_is_metadata_not_pose() {
+    let mut rec = origin_occupant("Factory:Lift_1", [8.0, 8.0, 10.0], None);
+    rec.type_path =
+        "/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk1/Build_ConveyorLiftMk1.Build_ConveyorLiftMk1_C"
+            .into();
+    rec.top_transform = assemble_top_transform(
+        "Build_ConveyorLiftMk1_C",
+        Some([0.0, 0.0, 400.0]),
+        RelativeRotation::Omitted,
+    );
+    let request = RegionalRequest::from_json(
+        r#"{"schemaVersion":1,"requestId":"regional:lift","xyM":{"minX":0,"maxX":16,"minY":0,"maxY":16},"cutZM":{"min":0,"max":20},"altitudeCapM":null}"#,
+    )
+    .unwrap();
+    let (frame, _) = extract_from_records(&[rec], &request);
+    let frame = frame.unwrap();
+    let meta_len = u32::from_le_bytes(frame[20..24].try_into().unwrap()) as usize;
+    let meta: Value = serde_json::from_slice(&frame[128..128 + meta_len]).unwrap();
+    let top = &meta["occupants"][0]["topTransform"];
+    assert_eq!(top["translationM"][2].as_f64(), Some(4.0));
+    assert_eq!(top["rotationPresent"], json!(false));
+    assert_eq!(top["rotation"], json!([0, 0, 0, 1]));
+    let pose_off = u32::from_le_bytes(frame[112..116].try_into().unwrap()) as usize;
+    assert_eq!(u32::from_le_bytes(frame[24..28].try_into().unwrap()), 1);
+    assert!(frame.len() >= pose_off + 64);
+}
+
+#[test]
+fn lift_top_transform_from_save_is_metres() {
+    let bytes = std::fs::read(save_path("All_080726-163150.sav")).expect("test save present");
+    let store = parse_full_save_lean(&bytes, &ClassTables::embedded(), None).unwrap();
+    let mut lifts = 0usize;
+    let mut with_top = 0usize;
+    visit_source_records(&store, "regional:lift-save", |rec| {
+        if rec.type_path.contains("Build_ConveyorLiftMk") {
+            lifts += 1;
+            if let Some(top) = &rec.top_transform {
+                with_top += 1;
+                assert!(top.translation_m.iter().all(|v| v.is_finite()));
+                assert!(
+                    top.translation_m.iter().all(|v| v.abs() < 2000.0),
+                    "translation looks like centimetres: {:?}",
+                    top.translation_m
+                );
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert!(lifts > 0, "fixture save has no conveyor lifts");
+    assert!(with_top > 0, "fixture lifts dropped mTopTransform");
+}
+
+#[test]
+fn ladder_height_is_segments_times_mesh_not_mesh_alone() {
+    assert!(is_ladder_class("Build_Ladder_C"));
+    assert!(!is_ladder_class("Build_WalkwayStraight_C"));
+    assert_eq!(
+        assemble_ladder_height_m("Build_Ladder_C", Some(1), Some(200.0)),
+        Some(2.0)
+    );
+    assert_eq!(
+        assemble_ladder_height_m("Build_Ladder_C", Some(10), Some(200.0)),
+        Some(20.0)
+    );
+    assert_eq!(
+        assemble_ladder_height_m("Build_Ladder_C", Some(2), Some(200.0)),
+        Some(4.0)
+    );
+    assert!(assemble_ladder_height_m("Build_Ladder_C", Some(0), Some(200.0)).is_none());
+    assert!(assemble_ladder_height_m("Build_Ladder_C", Some(-1), Some(200.0)).is_none());
+    assert!(assemble_ladder_height_m("Build_Ladder_C", None, Some(200.0)).is_none());
+    assert!(assemble_ladder_height_m("Build_Ladder_C", Some(2), Some(0.0)).is_none());
+    assert!(assemble_ladder_height_m("Build_WalkwayStraight_C", Some(2), Some(200.0)).is_none());
+    let volume = classify_volume(
+        "/Game/FactoryGame/Buildable/Building/Ladder/Build_Ladder.Build_Ladder_C",
+        None,
+        None,
+    );
+    assert!(volume.is_none(), "MeshHeight must not become a classified volume");
+}
+
+#[test]
+fn ladder_height_does_not_change_admission() {
+    let mut inside = origin_occupant("ladder-in", [8.0, 8.0, 10.0], None);
+    inside.height_m = assemble_ladder_height_m("Build_Ladder_C", Some(10), Some(200.0));
+    assert!(admit(&inside, region_box()).unwrap().is_some());
+
+    let mut outside = origin_occupant("ladder-out", [40.0, 40.0, 10.0], None);
+    outside.height_m = assemble_ladder_height_m("Build_Ladder_C", Some(1), Some(200.0));
+    assert!(admit(&outside, region_box()).unwrap().is_none());
+}
+
+#[test]
+fn ladder_height_is_metadata_not_pose() {
+    let mut rec = origin_occupant("Factory:Ladder_1", [8.0, 8.0, 10.0], None);
+    rec.type_path =
+        "/Game/FactoryGame/Buildable/Building/Ladder/Build_Ladder.Build_Ladder_C".into();
+    rec.height_m = assemble_ladder_height_m("Build_Ladder_C", Some(2), Some(200.0));
+    let request = RegionalRequest::from_json(
+        r#"{"schemaVersion":1,"requestId":"regional:ladder","xyM":{"minX":0,"maxX":16,"minY":0,"maxY":16},"cutZM":{"min":0,"max":20},"altitudeCapM":null}"#,
+    )
+    .unwrap();
+    let (frame, _) = extract_from_records(&[rec], &request);
+    let frame = frame.unwrap();
+    let meta_len = u32::from_le_bytes(frame[20..24].try_into().unwrap()) as usize;
+    let meta: Value = serde_json::from_slice(&frame[128..128 + meta_len]).unwrap();
+    assert_eq!(meta["occupants"][0]["heightM"].as_f64(), Some(4.0));
+    assert_eq!(meta["occupants"][0]["sizeKind"], json!("unknown"));
+    let pose_off = u32::from_le_bytes(frame[112..116].try_into().unwrap()) as usize;
+    let flags = meta["occupants"][0]["poseFlags"].as_u64().unwrap();
+    assert_eq!(flags & 4, 0, "unknown size must not set extent flag");
+    let extent_z = f32::from_le_bytes(frame[pose_off + 48..pose_off + 52].try_into().unwrap());
+    assert_eq!(extent_z, 0.0);
+}
+
+#[test]
+fn ladder_height_from_save_is_metres() {
+    let bytes = std::fs::read(save_path("All_080726-163150.sav")).expect("test save present");
+    let store = parse_full_save_lean(&bytes, &ClassTables::embedded(), None).unwrap();
+    let mut ladders = 0usize;
+    let mut with_height = 0usize;
+    visit_source_records(&store, "regional:ladder-save", |rec| {
+        if rec.type_path.contains("Build_Ladder_C") {
+            ladders += 1;
+            if let Some(h) = rec.height_m {
+                with_height += 1;
+                assert!(h.is_finite() && h > 0.0);
+                assert!(h < 200.0, "height looks like centimetres: {h}");
+                let segments = h / 2.0;
+                assert!(
+                    (segments - segments.round()).abs() < 1e-9,
+                    "height is not a 2 m MeshHeight multiple: {h}"
+                );
+            }
+            assert!(rec.volume.is_none(), "ladder occupancy must stay origin-only");
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert!(ladders > 0, "fixture save has no ladders");
+    assert_eq!(with_height, ladders, "fixture ladders dropped mNumSegments");
+}
+
+#[test]
+fn curated_passthrough_clearance_is_reserve() {
+    let pipe = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/FoundationPassthrough/Build_FoundationPassthrough_Pipe.Build_FoundationPassthrough_Pipe_C",
+        None,
+        None,
+    )
+    .expect("pipe floor hole needs curated clearance");
+    assert_eq!(pipe.size_kind, SizeKind::ClearanceReserve);
+    assert_eq!(pipe.extent_m, [2.0, 2.0, 1.0]);
+    assert_eq!(pipe.offset_m, [0.0, 0.0, 0.0]);
+    assert!(!pipe.class_reserve_length);
+
+    let lift_hole = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/FoundationPassthrough/Build_FoundationPassthrough_Lift.Build_FoundationPassthrough_Lift_C",
+        None,
+        None,
+    )
+    .expect("lift floor hole needs curated clearance");
+    assert_eq!(lift_hole.size_kind, SizeKind::ClearanceReserve);
+    assert_eq!(lift_hole.extent_m, [2.0, 2.0, 2.0]);
+    assert_eq!(lift_hole.offset_m, [0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn adjustable_pole_uses_saved_height_on_z() {
+    let with_h = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/PipelineSupport/Build_PipelineSupport.Build_PipelineSupport_C",
+        None,
+        Some(175.0),
+    )
+    .unwrap();
+    assert_eq!(with_h.size_kind, SizeKind::ClearanceReserve);
+    assert!((with_h.extent_m[0] - 2.0).abs() < 1e-9);
+    assert!((with_h.extent_m[1] - 1.0).abs() < 1e-9);
+    assert!((with_h.extent_m[2] - 1.75).abs() < 1e-9);
+    // Floor at z=0: offset.z = H/2.
+    assert!((with_h.offset_m[2] - 0.875).abs() < 1e-9);
+    assert!(!with_h.class_reserve_length);
+
+    let missing = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/ConveyorPole/Build_ConveyorPole.Build_ConveyorPole_C",
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(missing.size_kind, SizeKind::ClearanceReserve);
+    assert!((missing.extent_m[2] - 1.0).abs() < 1e-9);
+    assert!((missing.offset_m[2] - 0.5).abs() < 1e-9);
+    assert!(missing.class_reserve_length);
+
+    // Height-only Docs dimensions must not become named-box without curated clearance.
+    assert_eq!(
+        classify_volume(
+            "/Game/FactoryGame/Buildable/Factory/ConveyorPole/Build_ConveyorPole.Build_ConveyorPole_C",
+            None,
+            Some(300.0),
+        )
+        .unwrap()
+        .size_kind,
+        SizeKind::ClearanceReserve
+    );
 }
