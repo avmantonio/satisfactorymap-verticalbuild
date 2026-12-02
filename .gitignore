@@ -53,3 +53,7 @@ LAUNCH.md
 ui_shots/
 #playwright usage
 .playwright-cli/
+
+# Local model/transform scratch — not product paths
+rust_parser/core/examples/dump_transform_proof.rs
+tools/model_preview.html
