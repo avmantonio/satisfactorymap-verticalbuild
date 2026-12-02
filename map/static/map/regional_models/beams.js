@@ -12,7 +12,7 @@
 import { block, cylinder, pipe, profile, slab, strut } from './primitives.js';
 
 function beamLength(lengthM) {
-  return Number.isFinite(lengthM) && lengthM > 0 ? Math.min(40, Math.max(1, lengthM)) : 8;
+  return Number.isFinite(lengthM) && lengthM > 0 ? lengthM : 8;
 }
 
 function section(p, key, points, lengthM) {

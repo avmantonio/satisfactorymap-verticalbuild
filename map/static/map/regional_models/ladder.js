@@ -10,12 +10,24 @@
 // validated saved height.
 import { block } from './primitives.js';
 
+/** Per-object primitive cap for repeating adaptive forms (rungs + 2 rails). */
+export const MAX_PROCEDURAL_PRIMITIVES = 512;
+
+export function rungCount(heightM) {
+  const total = Number.isFinite(heightM) && heightM > 0 ? heightM : 7;
+  return Math.max(1, Math.floor((total - .64) / .47) + 1);
+}
+
+export function primitiveCount(heightM) {
+  return 2 + rungCount(heightM);
+}
+
 export function make(parts, heightM = 7) {
   const total = Number.isFinite(heightM) && heightM > 0 ? heightM : 7;
   for (const x of [-.43, .43]) {
     block(parts, 'rib', x, total / 2, 0, .10, total, .30);
   }
-  const rungs = Math.max(1, Math.floor((total - .64) / .47) + 1);
+  const rungs = rungCount(total);
   for (let i = 0; i < rungs; i++) {
     block(parts, 'silver', 0, .32 + i * .47, 0, .86, .075, .14);
   }

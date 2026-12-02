@@ -2,6 +2,7 @@
 import { BUILDABLE_MODELS, modelParts } from "./regional_models/registry.js";
 import { BELT_CLASSES } from "./regional_models/belt.js";
 import { PIPE_CLASSES } from "./regional_models/pipeline.js";
+import { MAX_PROCEDURAL_PRIMITIVES } from "./regional_models/ladder.js";
 
 export const CATEGORY_COLORS = {
   Special: "#e84393",
@@ -16,6 +17,10 @@ export const CATEGORY_COLORS = {
 
 export const NEUTRAL_RESERVE_COLOR = "#9aa3b2";
 export const UNCERTAIN_MARKER_COLOR = "#f4d35e";
+
+const MODEL_BY_ID = new Map(BUILDABLE_MODELS.map((model) => [model.id, model]));
+
+export const MAX_OBJECT_PRIMITIVES = MAX_PROCEDURAL_PRIMITIVES;
 
 const RECIPE_BY_CLASS = Object.freeze({
   Build_Ramp_8x4_01_C: "grid-ramp-reserve",
@@ -191,10 +196,11 @@ export const RECIPES = Object.freeze({
     [
       // The source-space reserve stays independently drawable for every solid
       // volume, including named boxes; model dimensions never replace it.
-      // Lifts wait for saved mTopTransform; ladders wait for saved height.
-      // Their static recipes are envelope only.
+      // Lifts wait for saved mTopTransform; ladders wait for saved height;
+      // extendAxis models wait for a saved (not class-reference) extent.
+      // Those static recipes are envelope only.
       part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), model.id),
-      ...(model.needsTopTransform || model.needsHeight ? [] : modelParts(model)),
+      ...(model.needsTopTransform || model.needsHeight || Number.isInteger(model.extendAxis) ? [] : modelParts(model)),
     ],
     modelRecipeFlags(model),
   )])),
@@ -251,6 +257,31 @@ function poseKnown(occupant) {
  */
 export function validHeightM(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function classReserveLength(occupant) {
+  return has(occupant && occupant.uncertainty, "class-reserve-length");
+}
+
+function extendArg(model, occupant) {
+  if (!model || !occupant) {
+    return undefined;
+  }
+  if (model.needsHeight) {
+    return occupant.heightM;
+  }
+  if (model.needsTopTransform) {
+    return occupant.topTransform;
+  }
+  return undefined;
+}
+
+export function exceedsObjectGeometryBudget(model, occupant) {
+  if (!model || typeof model.estimatePrimitives !== "function") {
+    return false;
+  }
+  const n = model.estimatePrimitives(extendArg(model, occupant));
+  return Number.isFinite(n) && n > MAX_OBJECT_PRIMITIVES;
 }
 
 export function validTopTransform(value) {
@@ -337,6 +368,13 @@ export function classifyOccupant(occupant, typeRow) {
   }
 
   if (mapped && mapped.needsHeight && validHeightM(occupant.heightM)) {
+    if (exceedsObjectGeometryBudget(MODEL_BY_ID.get(mapped.id), occupant)) {
+      return Object.assign(base, {
+        visual: "uncertain-marker",
+        label: "Location marker — procedural geometry exceeds per-object budget",
+        summary: "Saved height is kept. The repeating form is not drawn and no substitute height is invented.",
+      });
+    }
     const hasVolume = occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve";
     return Object.assign(base, {
       visual: occupant.sizeKind === "clearance-reserve" ? "reserve-cue" : "named-form",
@@ -382,6 +420,17 @@ export function classifyOccupant(occupant, typeRow) {
   }
 
   if (occupant.sizeKind === "clearance-reserve") {
+    const extendModel = mapped ? MODEL_BY_ID.get(mapped.id) : null;
+    if (extendModel && Number.isInteger(extendModel.extendAxis) && classReserveLength(occupant)) {
+      return Object.assign(base, {
+        visual: "reserve",
+        recipeId: mapped.id,
+        envelope: true,
+        cue: false,
+        label: mapped.label,
+        summary: "Neutral reserve uses class reference size. Saved length/height is unknown, so the adaptive model is not drawn.",
+      });
+    }
     if (mappedUsable && mapped.expectedSizeKind === "clearance-reserve") {
       return Object.assign(base, {
         visual: "reserve-cue",
@@ -413,19 +462,15 @@ export function recipeParts(recipeId) {
   return rec ? rec.parts : [];
 }
 
-const MODEL_BY_ID = new Map(BUILDABLE_MODELS.map((model) => [model.id, model]));
 const extensibleCache = new Map();
 
 /**
- * Parts for one occupant. Extensible models (extendAxis in the registry,
- * today the beams) are regenerated procedurally from the saved length the
- * parser already carried into the reserve extent (pose[10..12]); the
- * cross-section keeps its base form and only spanning members grow. Lifts
- * regenerate from occupant.topTransform (saved mTopTransform) instead of
- * the reserve; ladders regenerate from occupant.heightM (mNumSegments ×
- * MeshHeight). Missing/malformed extras keep the envelope-only recipe.
- * The reserve envelope part is shared with the static recipe and never varies.
- * Lengths are quantized to 0.1 m so batching/caching stays bounded.
+ * Parts for one occupant. Extensible models (extendAxis in the registry)
+ * regenerate from a *saved* length in pose[10..12], not a class-reference
+ * reserve (uncertainty class-reserve-length). Lifts regenerate from
+ * occupant.topTransform; ladders from occupant.heightM. Missing extras,
+ * class-reference extents, or a per-object primitive budget miss keep the
+ * envelope-only recipe. The reserve envelope never varies.
  */
 function liftVariantKey(top) {
   const qcm = (v) => (Math.round(v * 100) / 100).toFixed(2);
@@ -455,7 +500,7 @@ export function recipePartsForPose(recipeId, pose, occupant) {
   }
   if (model && model.needsHeight) {
     const heightM = occupant && occupant.heightM;
-    if (!validHeightM(heightM)) {
+    if (!validHeightM(heightM) || exceedsObjectGeometryBudget(model, occupant)) {
       return { parts: rec.parts, variant: "" };
     }
     const variant = "H" + (Math.round(heightM * 10) / 10).toFixed(1);
@@ -467,15 +512,18 @@ export function recipePartsForPose(recipeId, pose, occupant) {
     }
     return { parts: extensibleCache.get(cacheKey), variant };
   }
-  if (!model || !Number.isInteger(model.extendAxis) || !pose) {
+  if (!model || !Number.isInteger(model.extendAxis) || !pose || classReserveLength(occupant)) {
     return { parts: rec.parts, variant: "" };
   }
   const raw = pose[10 + model.extendAxis];
   if (!Number.isFinite(raw) || !(raw > 0)) {
     return { parts: rec.parts, variant: "" };
   }
-  const lengthM = Math.round(Math.min(40, Math.max(1, raw)) * 10) / 10;
-  const variant = "L" + lengthM.toFixed(1);
+  const lengthM = Math.round(raw * 100) / 100;
+  if (!(lengthM > 0)) {
+    return { parts: rec.parts, variant: "" };
+  }
+  const variant = "L" + lengthM.toFixed(2);
   const cacheKey = recipeId + "@" + variant;
   if (!extensibleCache.has(cacheKey)) {
     const envelope = rec.parts.filter((item) => item.space === "reserve");

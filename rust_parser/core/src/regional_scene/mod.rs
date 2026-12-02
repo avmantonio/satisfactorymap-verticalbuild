@@ -629,6 +629,7 @@ pub fn classify_volume(
     let entry = gamedata::get().buildings.get(short)?;
     let named = named_extent_m(entry);
     // Docs clearance wins; curated overlay fills empty Docs clearance only.
+    // Both feed occupancy AABBs (intersection, admitted count, 8000 cap).
     let clearance = clearance_union_m(entry).or_else(|| curated_clearance_union_m(short));
     let adaptive = is_adaptive_beam(entry);
     if adaptive {
@@ -693,8 +694,9 @@ pub fn is_adjustable_pole_class(short_class: &str) -> bool {
 }
 
 /// Stretch curated/docs Z clearance to the saved pole height (cm → m), keeping
-/// the floor (`offset.z - extent.z/2`). Missing/non-positive height keeps the
-/// class box and marks `class_reserve_length`.
+/// the floor (`offset.z - extent.z/2`). This changes the world AABB used for
+/// regional intersection and the 8000 occupant cap. Missing/non-positive
+/// height keeps the class box and marks `class_reserve_length`.
 fn apply_adjustable_pole_height(
     short_class: &str,
     offset: [f64; 3],
@@ -778,8 +780,9 @@ fn clearance_union_m(entry: &Value) -> Option<([f64; 3], [f64; 3])> {
     clearance_array_union_m(entry.get("clearance")?)
 }
 
-/// Curated boxes from `buildingClearance.json` (regional 3D only). Used when
-/// Docs `clearance` is empty; never consulted when Docs already has boxes.
+/// Curated boxes from `buildingClearance.json`. Used when Docs `clearance`
+/// is empty; never consulted when Docs already has boxes. These boxes are
+/// occupancy: they participate in AABB intersection, admission and the 8000 cap.
 fn curated_clearance_union_m(short_class: &str) -> Option<([f64; 3], [f64; 3])> {
     clearance_array_union_m(gamedata::get().building_clearance.get(short_class)?)
 }

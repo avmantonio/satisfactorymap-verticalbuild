@@ -1062,6 +1062,24 @@ fn adjustable_pole_uses_saved_height_on_z() {
     assert!((missing.offset_m[2] - 0.5).abs() < 1e-9);
     assert!(missing.class_reserve_length);
 
+    let tall = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/PipelineSupport/Build_PipelineSupport.Build_PipelineSupport_C",
+        None,
+        Some(1500.0),
+    )
+    .unwrap();
+    assert!((tall.extent_m[2] - 15.0).abs() < 1e-9);
+    assert!(!tall.class_reserve_length);
+
+    let short = classify_volume(
+        "/Game/FactoryGame/Buildable/Factory/ConveyorPole/Build_ConveyorPole.Build_ConveyorPole_C",
+        None,
+        Some(50.0),
+    )
+    .unwrap();
+    assert!((short.extent_m[2] - 0.5).abs() < 1e-9);
+    assert!(!short.class_reserve_length);
+
     // Height-only Docs dimensions must not become named-box without curated clearance.
     assert_eq!(
         classify_volume(

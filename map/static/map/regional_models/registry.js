@@ -86,7 +86,7 @@ import {
   makePipelineSupport, makeConveyorPole,
 } from './pipeSupport.js';
 import { make as makeLift } from './lift.js';
-import { make as makeLadder } from './ladder.js';
+import { make as makeLadder, primitiveCount as ladderPrimitiveCount } from './ladder.js';
 import { makeGeothermalGenerator, makeCoalGenerator } from './newPower.js';
 import { makeFuelGenerator, makeFreightPlatform } from './powerRail.js';
 
@@ -362,8 +362,9 @@ const MODEL_DEFINITIONS = [
   // Ladder: visual rails/rungs follow saved mNumSegments × MeshHeight.
   // Class has Width only and no clearance, so occupancy stays origin-only.
   // make() without a validated height yields the catalogue specimen in
-  // studio tools; live scenes never call it that way.
-  { id:'ladder', make:makeLadder, needsHeight:true, classes:['Build_Ladder_C'] },
+  // studio tools; live scenes never call it that way. Repeating rungs are
+  // budgeted per object; over-budget keeps heightM and uses the marker.
+  { id:'ladder', make:makeLadder, needsHeight:true, estimatePrimitives:ladderPrimitiveCount, classes:['Build_Ladder_C'] },
   // Simple architectural/structural studies transferred 2026-11-29 from
   // verticalbuild-visor3d-2026-11-29.zip (see models_manifest.json). Exact
   // classes only; unlisted finishes/variants keep their fallback. The
@@ -390,9 +391,9 @@ const MODEL_DEFINITIONS = [
   { id:'pillar-small-frame', make:makePillarSmallFrame, classes:['Build_Pillar_Small_Frame_C'] },
   { id:'pillar-support-big', make:makePillarSupportBig, classes:['Build_PillarBase_C'] },
   { id:'pillar-support-small', make:makePillarSupportSmall, classes:['Build_PillarBase_Small_C'] },
-  // Extensible beams: procedural in the saved length. axes maps the source
-  // length (Z) onto actor X, which is the reserve-extent axis that carries
-  // the decoded BeamLength (see regional_forms.recipePartsForPose).
+  // Extensible beams: procedural only from a *saved* BeamLength. Class
+  // reference extents (uncertainty class-reserve-length) keep the reserve
+  // and do not generate a specimen. axes maps source Z onto actor X.
   { id:'beam-metal', make:makeBeamMetal, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_C'] },
   { id:'beam-painted', make:makeBeamPainted, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_Painted_C'] },
   { id:'beam-h', make:makeBeamH, axes:'depth-width-height', extendAxis:0, classes:['Build_Beam_H_C'] },
@@ -434,7 +435,8 @@ const MODEL_DEFINITIONS = [
   { id:'pipeline-stackable-support', make:makePipelineStackableSupport, classes:['Build_PipeSupportStackable_C'] },
   { id:'conveyor-stackable-pole', make:makeConveyorStackablePole, classes:['Build_ConveyorPoleStackable_C'] },
   { id:'hypertube-stackable-support', make:makeHypertubeStackableSupport, classes:['Build_HyperPoleStackable_C'] },
-  // extendAxis 2 = pose[12] = clearance Z (saved mHeight), not depth.
+  // extendAxis 2 = pose[12] = clearance Z. Use only saved mHeight; class
+  // reference height (class-reserve-length) stays envelope-only.
   { id:'pipeline-support', make:makePipelineSupport, extendAxis:2, classes:['Build_PipelineSupport_C'] },
   { id:'conveyor-pole', make:makeConveyorPole, extendAxis:2, classes:['Build_ConveyorPole_C'] },
   ...RAMP_DEFINITIONS,

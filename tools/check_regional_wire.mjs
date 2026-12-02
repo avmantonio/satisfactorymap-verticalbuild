@@ -395,7 +395,7 @@ check(
 // The catalogue changes silhouettes, not size authority or unknown-pose policy.
 const { BUILDABLE_MODELS } = await import(new URL('../map/static/map/regional_models/registry.js', import.meta.url));
 for (const model of BUILDABLE_MODELS) {
-  if (model.needsTopTransform || model.needsHeight) {
+  if (model.needsTopTransform || model.needsHeight || Number.isInteger(model.extendAxis)) {
     continue;
   }
   const parts = forms.recipeParts(model.id);
@@ -430,8 +430,8 @@ check('FICSIT wall is solid orange panel (v27)',
 check('industrial container keeps its own form', forms.recipeIdForClass('/X.Build_StorageContainerMk2_C') !== forms.recipeIdForClass('/X.Build_StorageContainerMk1_C'));
 check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Build_Wall_Window_8x4_06_C') === null);
 
-// Extensible beams: procedural in the saved length (reserve extent axis),
-// keeping the base cross-section; non-extensible recipes never vary.
+// Extensible beams/poles: procedural only from a saved length, not a
+// class-reference reserve. No silent 1–40 / 1–9 / 1–7 clamp.
 {
   const poseWithExtent = (x) => { const p = new Array(16).fill(0); p[10] = x; p[11] = .8; p[12] = 1; return p; };
   const modelSpan = (parts, axis) => {
@@ -439,31 +439,88 @@ check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Buil
       .flatMap((part) => Array.from(part.positions).filter((_, i) => i % 3 === axis));
     return Math.max(...v) - Math.min(...v);
   };
-  for (const len of [1, 4, 12.3, 40]) {
+  const modelRange = (parts, axis) => {
+    const v = parts.filter((part) => part.space === 'model')
+      .flatMap((part) => Array.from(part.positions).filter((_, i) => i % 3 === axis));
+    return { min: Math.min(...v), max: Math.max(...v) };
+  };
+  for (const model of BUILDABLE_MODELS) {
+    if (!Number.isInteger(model.extendAxis)) continue;
+    check('extensible static recipe is envelope only ' + model.id,
+      forms.recipeParts(model.id).every((p) => p.space === 'reserve'));
+  }
+  for (const len of [1, 4, 12.3, 40, 50]) {
     const { parts, variant } = forms.recipePartsForPose('beam-metal', poseWithExtent(len));
     check('beam extends procedurally to ' + len + ' m',
-      variant === 'L' + len.toFixed(1)
+      variant === 'L' + len.toFixed(2)
         && Math.abs(modelSpan(parts, 0) - len) < 1e-6
         && Math.abs(modelSpan(parts, 1) - .8) < 1e-6
         && Math.abs(modelSpan(parts, 2) - 1) < 1e-6);
   }
-  check('beam default specimen stays 8 m', Math.abs(modelSpan(forms.recipeParts('beam-metal'), 0) - 8) < 1e-6);
-  check('beam without extent keeps static recipe', forms.recipePartsForPose('beam-metal', poseWithExtent(0)).variant === '');
+  check('beam without extent keeps envelope', forms.recipePartsForPose('beam-metal', poseWithExtent(0)).variant === '');
   check('non-extensible recipe never varies', forms.recipePartsForPose('smelter-cue', poseWithExtent(30)).variant === '');
+  const classBeam = forms.recipePartsForPose(
+    'beam-metal',
+    poseWithExtent(8),
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+  );
+  check('class-reserve-length beam is envelope only',
+    classBeam.variant === '' && classBeam.parts.every((p) => p.space === 'reserve'));
+  const beamRow = typeRow('/X.Build_Beam_C');
+  const classBeamVisual = forms.classifyOccupant(
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+    beamRow,
+  );
+  check('class-reserve-length beam keeps reserve without cue',
+    classBeamVisual.visual === 'reserve' && classBeamVisual.envelope && !classBeamVisual.cue);
+  check('saved beam still uses reserve-cue',
+    forms.classifyOccupant(occupant({ sizeKind: 'clearance-reserve', poseFlags: 7 }), beamRow).visual === 'reserve-cue');
 
-  // Adjustable poles: extendAxis 2 reads pose[12] (clearance Z / saved mHeight).
   const posePole = (h) => { const p = new Array(16).fill(0); p[10] = 2; p[11] = 1; p[12] = h; return p; };
-  const { BUILDABLE_MODELS } = await import(new URL('../map/static/map/regional_models/registry.js', import.meta.url));
+  const poleLayout = await import(new URL('../map/static/map/regional_models/pipeSupport.js', import.meta.url));
   for (const id of ['pipeline-support', 'conveyor-pole']) {
     const def = BUILDABLE_MODELS.find((m) => m.id === id);
     check(id + ' extendAxis is Z', def && def.extendAxis === 2);
     const short = forms.recipePartsForPose(id, posePole(1.0));
     const tall = forms.recipePartsForPose(id, posePole(7.0));
     check(id + ' variant follows pose Z',
-      short.variant === 'L1.0' && tall.variant === 'L7.0');
+      short.variant === 'L1.00' && tall.variant === 'L7.00');
     check(id + ' taller saved height grows model Z',
       modelSpan(tall.parts, 2) > modelSpan(short.parts, 2) + 4);
+    const unknown = forms.recipePartsForPose(
+      id,
+      posePole(1.0),
+      occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+    );
+    check(id + ' class-reserve-length is envelope only',
+      unknown.variant === '' && unknown.parts.every((p) => p.space === 'reserve'));
   }
+
+  const pipe175 = poleLayout.pipelineSupportLayout(1.75);
+  check('pipeline support 1.75 m does not invert shaft',
+    pipe175.poleTop >= 0 && pipe175.H === 1.75 && pipe175.headD === 1.75);
+  const pipe15 = poleLayout.pipelineSupportLayout(15);
+  check('pipeline support 15 m is not clamped to 9 m',
+    pipe15.H === 15 && pipe15.poleTop === 13);
+  const drawn175 = forms.recipePartsForPose('pipeline-support', posePole(1.75));
+  const z175 = modelRange(drawn175.parts, 2);
+  check('pipeline support 1.75 m stays above the floor', z175.min >= -1e-3);
+  check('pipeline support 1.75 m matches saved height',
+    drawn175.variant === 'L1.75' && Math.abs((z175.max - z175.min) - 1.75) < 0.05);
+  const drawn15 = forms.recipePartsForPose('pipeline-support', posePole(15));
+  const z15 = modelRange(drawn15.parts, 2);
+  check('pipeline support 15 m matches saved height',
+    drawn15.variant === 'L15.00' && Math.abs((z15.max - z15.min) - 15) < 0.05 && z15.min >= -1e-3);
+
+  const convLayout = poleLayout.conveyorPoleLayout(1.75);
+  check('conveyor pole 1.75 m is not clamped to 1 m', convLayout.H === 1.75 && convLayout.dz === 0.75);
+  const convDrawn = forms.recipePartsForPose('conveyor-pole', posePole(1.75));
+  const cz = modelRange(convDrawn.parts, 2);
+  check('conveyor pole 1.75 m stays above the floor', cz.min >= -1e-3);
+  check('conveyor pole 1.75 m matches saved height',
+    convDrawn.variant === 'L1.75' && Math.abs((cz.max - cz.min) - 1.75) < 0.08);
+  const convTall = poleLayout.conveyorPoleLayout(12);
+  check('conveyor pole 12 m is not clamped to 7 m', convTall.H === 12 && convTall.dz === 11);
 }
 
 const { regionalBeltParts } = await import(new URL('../map/static/map/regional_models/belt.js', import.meta.url));
@@ -646,6 +703,23 @@ for (const height of [1,2,4]) {
     poses: pose,
   });
   check("ladder visual cannot alter spatial Z domain", JSON.stringify(domainLadder) === JSON.stringify(domainOtherLadder));
+
+  const { MAX_OBJECT_PRIMITIVES, exceedsObjectGeometryBudget } = forms;
+  const { primitiveCount } = await import(new URL('../map/static/map/regional_models/ladder.js', import.meta.url));
+  const overHeight = 400;
+  check("400 m ladder exceeds per-object primitive budget",
+    primitiveCount(overHeight) > MAX_OBJECT_PRIMITIVES
+      && exceedsObjectGeometryBudget(BUILDABLE_MODELS.find((m) => m.id === "ladder"), { heightM: overHeight }));
+  const hugeOcc = occupant({ sizeKind: "unknown", poseFlags: 3, heightM: overHeight });
+  const hugeVisual = forms.classifyOccupant(hugeOcc, ladderRow);
+  check("over-budget ladder uses uncertainty marker",
+    hugeVisual.visual === "uncertain-marker" && hugeVisual.recipeId === null);
+  check("over-budget ladder keeps saved heightM", hugeOcc.heightM === overHeight);
+  const hugeParts = forms.recipePartsForPose("ladder", pose, hugeOcc);
+  check("over-budget ladder does not emit rungs",
+    hugeParts.variant === "" && hugeParts.parts.every((p) => p.space === "reserve"));
+  const okHeight = 20;
+  check("20 m ladder stays under budget", primitiveCount(okHeight) <= MAX_OBJECT_PRIMITIVES);
 }
 
 {

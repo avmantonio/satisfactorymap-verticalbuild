@@ -119,19 +119,32 @@ function valve(p) {
   strut(p,'black',[.997,1.12,.50],[.997,1.23,.56],.018);
 }
 
+/** Saved height in metres, no class-range clamp. Head diameter is min(2, H)
+ * so the 2 m head never sits below the floor when H is below the authored
+ * 2 m disk. poleTop is the shaft/head junction and is never negative. */
+export function pipelineSupportLayout(heightM) {
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 7;
+  const headD = Math.min(2, H);
+  const poleTop = H - headD;
+  const poleBottom = Math.min(.35, poleTop);
+  return { H, headD, poleTop, poleBottom, headY: H - headD / 2 };
+}
+
 function pipelineSupport(p, heightM = 7) {
-  const H = Number.isFinite(heightM) && heightM > 0 ? Math.min(9, Math.max(1, heightM)) : 7;
-  // Base fijo, solo sube el fuste central; la cabeza se traslada con H.
-  slab(p,'steel',0,.09,0,.62,.18,1,.09);
-  slab(p,'rib',0,.25,0,.40,.20,.62,.06);
-  const poleTop = H - 2, poleBottom = .35;
-  const poleH = Math.max(.1, poleTop - poleBottom);
-  const poleC = (poleTop + poleBottom) / 2;
-  block(p,'steel',0,poleC,0,.18,poleH,.24);
-  for(const x of [-.11,.11])block(p,'rib',x,poleC,0,.04,poleH,.30);
-  slab(p,'orange',0,H - 1.90,0,.40,.28,.40,.06);
-  for(const x of [-.34,.34])strut(p,'rib',[0,H - 2.18,0],[x*.53,H - 1.94,0],.10);
-  pipelineHead(p,{center:[0,H - 1,0],depth:1});
+  const { H, headD, poleTop, poleBottom, headY } = pipelineSupportLayout(heightM);
+  if (H >= .18) slab(p,'steel',0,.09,0,.62,.18,1,.09);
+  if (poleTop > .25) slab(p,'rib',0,.25,0,.40,.20,.62,.06);
+  if (poleTop > poleBottom) {
+    const poleH = poleTop - poleBottom;
+    const poleC = (poleTop + poleBottom) / 2;
+    block(p,'steel',0,poleC,0,.18,poleH,.24);
+    for(const x of [-.11,.11])block(p,'rib',x,poleC,0,.04,poleH,.30);
+  }
+  if (H >= 2) {
+    slab(p,'orange',0,H - 1.90,0,.40,.28,.40,.06);
+    for(const x of [-.34,.34])strut(p,'rib',[0,H - 2.18,0],[x*.53,H - 1.94,0],.10);
+  }
+  pipelineHead(p,{center:[0, headY, 0], diameter:headD, depth:1});
 }
 
 function stackablePipeSupport(p) {
@@ -170,11 +183,20 @@ function floorPipeHole(p) {
   pipelineHead(p,{center:[0,.5,0],axis:'y',depth:1});
 }
 
+/** Saved height in metres, no 1–7 clamp. H < 1 m is a stub in [0, H]. */
+export function conveyorPoleLayout(heightM) {
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 1;
+  return { H, dz: Math.max(0, H - 1), compact: H < 1 };
+}
+
 function conveyorPole(p, heightM = 1) {
   // Compact telescopic foot and an open cradle, without a table-like deck.
   // Pie fijo, fuste central telescópico, trillo sin cambio de forma.
-  const H = Number.isFinite(heightM) && heightM > 0 ? Math.min(7, Math.max(1, heightM)) : 1;
-  const dz = H - 1;
+  const { H, dz, compact } = conveyorPoleLayout(heightM);
+  if (compact) {
+    slab(p,'steel',0,H / 2,0,.80,H,.78,.12);
+    return;
+  }
   slab(p,'steel',0,.085,0,.80,.17,.78,.12);
   slab(p,'rib',0,.205,0,.46,.13,.46,.05);
   block(p,'black',0,.35,0,.32,.40,.32);
