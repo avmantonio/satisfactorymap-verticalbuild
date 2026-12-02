@@ -465,8 +465,9 @@ var RegionalViewer = (function() {
     }
   }
 
-  function restoreOpenHeightView(hadAttached, snap) {
-    if (hadAttached || !snap || !snap.heightViewWasOpen) {
+  function restoreOpenHeightView(snap) {
+    // A completed 3D visit restores the prior open/closed state too.
+    if (!snap || !snap.heightViewWasOpen) {
       return;
     }
     if (!window.HeightView || !HeightView.reopenCommitted) {
@@ -489,7 +490,7 @@ var RegionalViewer = (function() {
       hideLeaflet(false);
     }
     if (opts.restore !== false) {
-      restoreOpenHeightView(hadAttached, snap);
+      restoreOpenHeightView(snap);
     }
     attached = false;
     state = STATE_IDLE;

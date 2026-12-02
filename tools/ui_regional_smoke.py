@@ -42,6 +42,7 @@ def run(page, check):
     def snapshot():
         return page.evaluate("""() => ({
           region: HeightRegion.getCommitted(),
+          heightViewOpen: HeightView.isOpen(),
           selection: SelectionTool.identitySnapshot(),
           edits: EditorTool.opCount(), stamp: SaveClient.getSessionStamp(),
           centre: [MapApp.map.getCenter().lat, MapApp.map.getCenter().lng, MapApp.map.getZoom()],
@@ -55,11 +56,15 @@ def run(page, check):
         check("exit releases regional resources", not any(resources.values()), resources)
         check("exit removes regional canvas", page.locator("canvas.regionalSceneCanvas").count() == 0)
         check("2D map is usable again", page.locator("#map").is_visible())
+        check("2.5D panel restores its prior visibility",
+              page.locator("#heightView").is_visible() == before["heightViewOpen"])
 
     def enter():
         page.locator("#regionalEnterBtn").click()
         page.wait_for_function("RegionalViewer.state() === 'active'", timeout=120000)
         page.locator("#regionalViewerHost canvas").wait_for(state="visible")
+        check("2.5D is suspended while 3D is active", not page.evaluate("HeightView.isOpen()"))
+        page.locator("#heightView").wait_for(state="hidden")
         page.wait_for_function("""() => {
           const canvas = document.querySelector('#regionalViewerHost canvas');
           return canvas && window.__uiRegionalDraws.get(canvas) > 0;
@@ -69,7 +74,10 @@ def run(page, check):
               any(row["drawn"] for row in view["occupants"]))
         return view
 
-    # 1. A real visit: draw, orbit, filter, change section, return unchanged.
+    # 1. Start with 2.5D open and a subset selected. Back must restore both,
+    # not select all occupants again when rebuilding the height view.
+    page.locator("#regionalReopenBtn").click()
+    page.locator("#heightView").wait_for(state="visible")
     before = snapshot()
     first = enter()
     ids = sorted(row["id"] for row in first["occupants"])
@@ -124,7 +132,9 @@ def run(page, check):
     idle()
     check("Escape returns without changing 2D state", snapshot() == before)
 
-    # 3. A renderer failure is recoverable, not a stuck save or leaked canvas.
+    # 3. Enter with 2.5D closed: failure, retry and Back must keep it closed.
+    page.evaluate("HeightView.dismiss()")
+    before = snapshot()
     page.evaluate("""async () => {
       const script = document.querySelector('script[src*="regional_viewer.js"]');
       const query = new URL(script.src).search;
