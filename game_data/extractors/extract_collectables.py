@@ -42,7 +42,7 @@ lives in (confirmed 522/522).
 Every output here is gitignored (see game_data/README.md): regenerate with
 extract_all.py or unpack game_data.zip. The one thing that is NOT derivable
 from the dump -- which item each pickup holds -- lives in the committed
-game_data/curated/pickupItems.json and is an INPUT to this script.
+rust_parser/core/gamedata/pickupItems.json and is an INPUT to this script.
 
 Fully automated -- nothing curated survives in the output:
   - The metadata dict (4th element) of somersloops/mercerSpheres is written
@@ -56,7 +56,7 @@ Fully automated -- nothing curated survives in the output:
     actor, but FModel's CUE4Parse has no Satisfactory handler for the
     custom-serialized FInventoryItem struct, so the dump exports
     mPickupItems.Item as null (counts and positions export fine). Items
-    come from curated/pickupItems.json, with --items-from-save winning over
+    come from rust_parser/core/gamedata/pickupItems.json, with --items-from-save winning over
     it (a .sav re-serializes the cooked value in a format this script can
     read; validated 659 items / 0 mismatches against the curated table) and
     writing what it learns back into that committed file.
@@ -117,7 +117,7 @@ CONSUMABLE_CLASSES = {
 NEEDLES = (b"BP_Crystal", b"BP_WAT", b"BP_DropPod", b"FGItemPickup_Spawnable",
            b"BP_ResourceNode", b"BP_Fracking",
            b"BP_BerryBush", b"BP_NutBush", b"BP_Shroom")
-CURATED_DIR = os.path.join(REPO_ROOT, "game_data", "curated")
+CURATED_DIR = os.path.join(REPO_ROOT, "rust_parser", "core", "gamedata")
 
 # {pickupInstanceName: itemClassPath} -- the one fact about a pickup that the
 # cooked data does NOT carry (see the header), so it is a committed INPUT to
@@ -493,7 +493,7 @@ def buildTables(slugs, detail, pickups, nodes, consumables, saveItems=None):
 
     # freeDroppedItems: {itemPath: [[count, pos, instanceName], ...]}. The item
     # class is the one thing the dump cannot give us (see the header), so it
-    # comes from the committed curated/pickupItems.json instead -- an INPUT to
+    # comes from the committed rust_parser/core/gamedata/pickupItems.json instead -- an INPUT to
     # this script, not its own previous output. That is what lets the output
     # table be gitignored like every other generated file: delete every
     # generated table, re-run, and this still resolves all 703 pickups.
@@ -582,7 +582,7 @@ def main():
                 curated.update(learned)
                 saveCuratedPickupItems(curated)
                 print(f"learned {len(learned)} pickup item class(es) -> "
-                      f"game_data/curated/{CURATED_PICKUPS_NAME} (commit it)")
+                      f"rust_parser/core/gamedata/{CURATED_PICKUPS_NAME} (commit it)")
 
     slugs, detail, pickups, nodes, consumables = collectActors(contentRoot)
     slugsOut, detailOut, itemsOut, purityOut, consumablesOut, warnings = buildTables(

@@ -17,8 +17,8 @@ game_data/docs.json
 # Everything game_data/extract_all.py produces: docs/ (from docs.json),
 # world/ (from the FModel level export) and the map render. Nothing generated
 # is committed -- a checkout gets this folder by running the extractors or by
-# unpacking game_data.zip. The hand-maintained inputs live in
-# game_data/curated/ and ARE committed; see game_data/README.md.
+# unpacking game_data.zip. Hand-maintained parser tables live in
+# rust_parser/core/gamedata/ and ARE committed.
 game_data/generated/
 
 # Icon PNGs (regenerate via game_data/extractors/copy_icons.py; kept under map/static/
@@ -37,6 +37,7 @@ __pycache__/
 *.pyc
 *.pyo
 
+.agents/
 .claude
 .venv
 # Rust parser build artifacts

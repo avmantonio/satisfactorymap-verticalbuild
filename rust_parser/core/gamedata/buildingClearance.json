@@ -1,0 +1,27 @@
+{
+  "_comment": "Hand-curated clearance boxes (cm, actor-local) for classes whose Docs.json clearance is empty. Used only by regional classify_volume when buildings.json has clearance:[]; never overwrites a non-empty Docs clearance; does not feed the 2D map footprint tables. Placement dimensions from wiki/study — not mesh bounds. Adjustable poles use a class base height of 100 cm (Docs Height); per-instance mHeight stretches Z at extract time.",
+  "Build_FoundationPassthrough_Pipe_C": [
+    {
+      "min": { "x": -100.0, "y": -100.0, "z": -50.0 },
+      "max": { "x": 100.0, "y": 100.0, "z": 50.0 }
+    }
+  ],
+  "Build_FoundationPassthrough_Lift_C": [
+    {
+      "min": { "x": -100.0, "y": -100.0, "z": -100.0 },
+      "max": { "x": 100.0, "y": 100.0, "z": 100.0 }
+    }
+  ],
+  "Build_PipelineSupport_C": [
+    {
+      "min": { "x": -100.0, "y": -50.0, "z": 0.0 },
+      "max": { "x": 100.0, "y": 50.0, "z": 100.0 }
+    }
+  ],
+  "Build_ConveyorPole_C": [
+    {
+      "min": { "x": -100.0, "y": -50.0, "z": 0.0 },
+      "max": { "x": 100.0, "y": 50.0, "z": 100.0 }
+    }
+  ]
+}

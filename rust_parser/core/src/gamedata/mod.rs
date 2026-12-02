@@ -1,19 +1,16 @@
-//! Embedded static game data: the generated tables from game_data/ compiled
-//! into the binary via include_str! and parsed once on first use. Single
-//! source of truth stays in the repo's game_data/ directory; compiling this
-//! crate therefore requires game_data extracted (same prerequisite the app
-//! itself has always had).
+//! Embedded static game data compiled in via include_str! and parsed once
+//! on first use.
 //!
 //! Two sources, split by who writes them:
 //!
-//! - game_data/curated/*.json: hand-maintained inputs, committed. Nothing
-//!   generates these; they are edited by a person.
+//! - rust_parser/core/gamedata/*.json: hand-maintained inputs, committed.
+//!   Nothing generates these; they are edited by a person.
 //! - game_data/generated/{docs,world}/*.json: everything game_data/extract_all.py
 //!   produces -- gitignored, and shipped separately in game_data.zip (see
 //!   game_data/README.md). docs/ comes from the game's Docs.json
 //!   (documented in game_data/SCHEMA.md); world/ from the FModel level-export
-//!   dump. Neither is in the repository, so a clone must run extract_all.py
-//!   or unpack the archive before this crate will compile.
+//!   dump. A clone must run extract_all.py or unpack the archive before
+//!   this crate will compile.
 
 use indexmap::IndexMap;
 use serde::Deserialize;
@@ -137,12 +134,14 @@ pub struct GameData {
     pub world_bounds: WorldBounds,
     pub caves: Caves,
 
-    // -- game_data/generated/docs/ + game_data/curated/ --
+    // -- game_data/generated/docs/ + rust_parser/core/gamedata/ --
     // Kept as ordered JSON maps: consumers pick the fields they need, and
     // iteration order must match Python's json.load dict order.
     pub building_categories: serde_json::Map<String, serde_json::Value>,
     pub category_labels: serde_json::Map<String, serde_json::Value>,
     pub category_overrides: serde_json::Map<String, serde_json::Value>,
+    /// Hand-curated clearance boxes for Docs-empty classes (regional 3D only).
+    pub building_clearance: serde_json::Map<String, serde_json::Value>,
     pub buildings: serde_json::Map<String, serde_json::Value>,
     pub items: serde_json::Map<String, serde_json::Value>,
     pub recipes: serde_json::Map<String, serde_json::Value>,
@@ -156,6 +155,12 @@ pub struct GameData {
 macro_rules! embed {
     ($path:literal) => {
         include_str!(concat!("../../../../game_data/", $path))
+    };
+}
+
+macro_rules! embed_hand {
+    ($path:literal) => {
+        include_str!(concat!("../../gamedata/", $path))
     };
 }
 
@@ -178,17 +183,24 @@ pub fn get() -> &'static GameData {
         ),
         readable_name_corrections: parse(
             "readableNameCorrections.json",
-            embed!("curated/readableNameCorrections.json"),
+            embed_hand!("readableNameCorrections.json"),
         ),
-        type_paths: parse("typePaths.json", embed!("curated/typePaths.json")),
+        type_paths: parse("typePaths.json", embed_hand!("typePaths.json")),
         world_bounds: parse("worldBounds.json", embed!("generated/world/worldBounds.json")),
         caves: parse("caves.json", embed!("generated/world/caves.json")),
         building_categories: parse(
             "buildingCategories.json",
             embed!("generated/docs/buildingCategories.json"),
         ),
-        category_labels: parse("categoryLabels.json", embed!("curated/categoryLabels.json")),
-        category_overrides: parse("categoryOverrides.json", embed!("curated/categoryOverrides.json")),
+        category_labels: parse("categoryLabels.json", embed_hand!("categoryLabels.json")),
+        category_overrides: parse(
+            "categoryOverrides.json",
+            embed_hand!("categoryOverrides.json"),
+        ),
+        building_clearance: parse(
+            "buildingClearance.json",
+            embed_hand!("buildingClearance.json"),
+        ),
         buildings: parse("buildings.json", embed!("generated/docs/buildings.json")),
         items: parse("items.json", embed!("generated/docs/items.json")),
         recipes: parse("recipes.json", embed!("generated/docs/recipes.json")),

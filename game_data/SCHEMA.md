@@ -237,6 +237,16 @@ A building can have `dimensions: {}`, `clearance: []`, and `adaptiveLength: {}`
 all empty simultaneously (e.g. logic-only buildables like priority switches).
 That's a legitimate "no physical footprint data available", not a bug.
 
+### Curated regional clearance overlay
+
+When Docs leaves `clearance: []` but a regional 3D form needs a labeled reserve,
+`rust_parser/core/gamedata/buildingClearance.json` supplies actor-local boxes in the
+same `{min,max}` centimetre shape as Docs clearance. `classify_volume` uses a
+curated box only when Docs clearance is empty; it never replaces a non-empty
+Docs list and does not feed 2D footprint tables. Adjustable poles
+(`Build_PipelineSupport_C`, `Build_ConveyorPole_C`) stretch curated Z from the
+saved `mHeight` at extract time.
+
 ## buildingCategories.json
 
 ```json

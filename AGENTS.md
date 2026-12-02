@@ -19,8 +19,8 @@ curated data: [game_data/README.md](game_data/README.md).
 - **No generated data in git.** `game_data/generated/`, `map/static/map/icons/`,
   `dist/`, `*.sav` are gitignored. `sav_core` `include_str!`s the tables, so
   the crate does not compile until you unpack `game_data.zip` (CI uses
-  **game-data-v3**) or run `game_data/extract_all.py`. Edit `game_data/curated/`
-  by hand; never commit extractor output.
+  **game-data-v3**) or run `game_data/extract_all.py`. Edit
+  `rust_parser/core/gamedata/` by hand; never commit extractor output.
 - **`sav_core` is the engine.** `sav_wasm` and `sav_tauri` are thin parallel
   shells over the same session API. Change one binding, change the other.
 - **Mapdata is a behavioral port.** Python dict-order, `py_hypot`, banker's
@@ -78,6 +78,9 @@ are the chrome guards. Every push to `main` auto-deploys via Cloudflare Pages.
 
 ## Pointers
 
+- 3D buildable planning, extraction, reconstruction or review: start with
+  [.agents/skills/satisfactory-model-workflow/SKILL.md](.agents/skills/satisfactory-model-workflow/SKILL.md);
+  load only the relevant specialist skill it links.
 - [docs/tauri-desktop-app.md](docs/tauri-desktop-app.md) — native shell, same `dist/`.
 - [docs/streaming-payload-builder.md](docs/streaming-payload-builder.md) — lean parse, no full-model peak.
 - [docs/server-fetch.md](docs/server-fetch.md) — dedicated-server HTTPS API, TCP 7777.
