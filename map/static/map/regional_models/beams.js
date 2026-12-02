@@ -12,8 +12,21 @@
 import { block, cylinder, pipe, profile, slab, strut } from './primitives.js';
 
 function beamLength(lengthM) {
-  return Number.isFinite(lengthM) && lengthM > 0 ? Math.min(40, Math.max(1, lengthM)) : 8;
+  return Number.isFinite(lengthM) && lengthM > 0 ? lengthM : 8;
 }
+
+// Smallest L where every subtraction used as a Box/pipe size stays > 0
+// (and end-cap offsets stay on the span). Not a game clamp.
+export const BEAM_MIN_LENGTH_M = Object.freeze({
+  'beam-metal': 0.01,
+  'beam-painted': 0.14,
+  'beam-h': 0.06,
+  'beam-shelf': 0.14,
+  'beam-cross': 0.03,
+  'beam-concrete-round': 0.10,
+  'beam-braided': 0.04,
+  'beam-braided-cluster': 0.04,
+});
 
 function section(p, key, points, lengthM) {
   const half = beamLength(lengthM) / 2;

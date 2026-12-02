@@ -129,7 +129,9 @@ for (const vector of document.vectors) {
       first.id === expect.id
         && first.sizeKind === expect.sizeKind
         && first.poseFlags === expect.poseFlags
-        && JSON.stringify(first.uncertainty) === JSON.stringify(expect.uncertainty),
+        && JSON.stringify(first.uncertainty) === JSON.stringify(expect.uncertainty)
+        && JSON.stringify(first.topTransform) === JSON.stringify(expect.topTransform)
+        && JSON.stringify(first.heightM) === JSON.stringify(expect.heightM),
     );
     const pose = Array.from(decoded.poses.subarray(0, 16));
     const match = pose.every((value, i) => Math.abs(value - vector.poses[0][i]) < 1e-6);
@@ -238,6 +240,8 @@ function occupantRow(id) {
     poseFlags: 7,
     pathState: "not-path",
     uncertainty: [],
+    topTransform: null,
+    heightM: null,
   };
 }
 
@@ -317,6 +321,8 @@ function occupant(partial) {
     poseFlags: 15,
     pathState: "not-path",
     uncertainty: [],
+    topTransform: null,
+    heightM: null,
   }, partial);
 }
 
@@ -389,6 +395,9 @@ check(
 // The catalogue changes silhouettes, not size authority or unknown-pose policy.
 const { BUILDABLE_MODELS } = await import(new URL('../map/static/map/regional_models/registry.js', import.meta.url));
 for (const model of BUILDABLE_MODELS) {
+  if (model.needsTopTransform || model.needsHeight || Number.isInteger(model.extendAxis)) {
+    continue;
+  }
   const parts = forms.recipeParts(model.id);
   const solids = parts.filter(p => p.kind === 'solid');
   check('authored solids '+model.id, solids.length > 0 && solids.every(p => p.color && p.positions.length >= 9 && p.positions.length % 9 === 0));
@@ -420,6 +429,145 @@ check('FICSIT wall is solid orange panel (v27)',
     && !forms.recipeParts('wall-panel').some(p => p.name === 'model-amber'));
 check('industrial container keeps its own form', forms.recipeIdForClass('/X.Build_StorageContainerMk2_C') !== forms.recipeIdForClass('/X.Build_StorageContainerMk1_C'));
 check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Build_Wall_Window_8x4_06_C') === null);
+
+// Extensible beams/poles: procedural only from a saved length, not a
+// class-reference reserve. No silent 1–40 / 1–9 / 1–7 clamp.
+{
+  const poseWithExtent = (x) => { const p = new Array(16).fill(0); p[10] = x; p[11] = .8; p[12] = 1; return p; };
+  const modelSpan = (parts, axis) => {
+    const v = parts.filter((part) => part.space === 'model')
+      .flatMap((part) => Array.from(part.positions).filter((_, i) => i % 3 === axis));
+    return Math.max(...v) - Math.min(...v);
+  };
+  const modelRange = (parts, axis) => {
+    const v = parts.filter((part) => part.space === 'model')
+      .flatMap((part) => Array.from(part.positions).filter((_, i) => i % 3 === axis));
+    return { min: Math.min(...v), max: Math.max(...v) };
+  };
+  for (const model of BUILDABLE_MODELS) {
+    if (!Number.isInteger(model.extendAxis)) continue;
+    check('extensible static recipe is envelope only ' + model.id,
+      forms.recipeParts(model.id).every((p) => p.space === 'reserve'));
+  }
+  for (const len of [1, 4, 12.3, 40, 50]) {
+    const { parts, variant } = forms.recipePartsForPose('beam-metal', poseWithExtent(len));
+    check('beam extends procedurally to ' + len + ' m',
+      variant === 'L' + len.toFixed(2)
+        && Math.abs(modelSpan(parts, 0) - len) < 1e-6
+        && Math.abs(modelSpan(parts, 1) - .8) < 1e-6
+        && Math.abs(modelSpan(parts, 2) - 1) < 1e-6);
+  }
+  check('beam without extent keeps envelope', forms.recipePartsForPose('beam-metal', poseWithExtent(0)).variant === '');
+  check('non-extensible recipe never varies', forms.recipePartsForPose('smelter-cue', poseWithExtent(30)).variant === '');
+  const classBeam = forms.recipePartsForPose(
+    'beam-metal',
+    poseWithExtent(8),
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+  );
+  check('class-reserve-length beam is envelope only',
+    classBeam.variant === '' && classBeam.parts.every((p) => p.space === 'reserve'));
+  const beamRow = typeRow('/X.Build_Beam_C');
+  const classBeamVisual = forms.classifyOccupant(
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+    beamRow,
+  );
+  check('class-reserve-length beam keeps reserve without cue',
+    classBeamVisual.visual === 'reserve' && classBeamVisual.envelope && !classBeamVisual.cue);
+  check('saved beam still uses reserve-cue',
+    forms.classifyOccupant(occupant({ sizeKind: 'clearance-reserve', poseFlags: 7 }), beamRow).visual === 'reserve-cue');
+
+  const posePole = (h) => { const p = new Array(16).fill(0); p[10] = 2; p[11] = 1; p[12] = h; return p; };
+  const poleLayout = await import(new URL('../map/static/map/regional_models/pipeSupport.js', import.meta.url));
+  for (const id of ['pipeline-support', 'conveyor-pole']) {
+    const def = BUILDABLE_MODELS.find((m) => m.id === id);
+    check(id + ' extendAxis is Z', def && def.extendAxis === 2);
+    const short = forms.recipePartsForPose(id, posePole(1.0));
+    const tall = forms.recipePartsForPose(id, posePole(7.0));
+    check(id + ' variant follows pose Z',
+      short.variant === 'L1.00' && tall.variant === 'L7.00');
+    check(id + ' taller saved height grows model Z',
+      modelSpan(tall.parts, 2) > modelSpan(short.parts, 2) + 4);
+    const unknown = forms.recipePartsForPose(
+      id,
+      posePole(1.0),
+      occupant({ sizeKind: 'clearance-reserve', poseFlags: 7, uncertainty: ['class-reserve-length'] }),
+    );
+    check(id + ' class-reserve-length is envelope only',
+      unknown.variant === '' && unknown.parts.every((p) => p.space === 'reserve'));
+  }
+
+  const pipe175 = poleLayout.pipelineSupportLayout(1.75);
+  check('pipeline support 1.75 m does not invert shaft',
+    pipe175.poleTop >= 0 && pipe175.H === 1.75 && pipe175.headD === 1.75);
+  const pipe15 = poleLayout.pipelineSupportLayout(15);
+  check('pipeline support 15 m is not clamped to 9 m',
+    pipe15.H === 15 && pipe15.poleTop === 13);
+  const drawn175 = forms.recipePartsForPose('pipeline-support', posePole(1.75));
+  const z175 = modelRange(drawn175.parts, 2);
+  check('pipeline support 1.75 m stays above the floor', z175.min >= -1e-3);
+  check('pipeline support 1.75 m matches saved height',
+    drawn175.variant === 'L1.75' && Math.abs((z175.max - z175.min) - 1.75) < 0.05);
+  const drawn15 = forms.recipePartsForPose('pipeline-support', posePole(15));
+  const z15 = modelRange(drawn15.parts, 2);
+  check('pipeline support 15 m matches saved height',
+    drawn15.variant === 'L15.00' && Math.abs((z15.max - z15.min) - 15) < 0.05 && z15.min >= -1e-3);
+
+  const convLayout = poleLayout.conveyorPoleLayout(1.75);
+  check('conveyor pole 1.75 m is not clamped to 1 m', convLayout.H === 1.75 && convLayout.dz === 0.75);
+  const convDrawn = forms.recipePartsForPose('conveyor-pole', posePole(1.75));
+  const cz = modelRange(convDrawn.parts, 2);
+  check('conveyor pole 1.75 m stays above the floor', cz.min >= -1e-3);
+  check('conveyor pole 1.75 m matches saved height',
+    convDrawn.variant === 'L1.75' && Math.abs((cz.max - cz.min) - 1.75) < 0.08);
+  const convTall = poleLayout.conveyorPoleLayout(12);
+  check('conveyor pole 12 m is not clamped to 7 m', convTall.H === 12 && convTall.dz === 11);
+
+  for (const h of [2, 2.05]) {
+    const drawn = forms.recipePartsForPose('pipeline-support', posePole(h));
+    const z = modelRange(drawn.parts, 2);
+    check('pipeline support ' + h + ' m stays in [0, H]',
+      z.min >= -1e-3 && z.max <= h + 0.05);
+    check('pipeline support ' + h + ' m matches saved height',
+      drawn.variant === 'L' + h.toFixed(2) && Math.abs((z.max - z.min) - h) < 0.05);
+  }
+
+  const beam12 = modelRange(forms.recipePartsForPose('beam-metal', poseWithExtent(12)).parts, 0);
+  check('12 m beam starts at actor X=0', beam12.min >= -1e-3 && beam12.min < 0.05);
+  check('12 m beam ends at actor X=length', Math.abs(beam12.max - 12) < 0.05);
+  const beam8 = modelRange(forms.recipePartsForPose('beam-metal', poseWithExtent(8)).parts, 0);
+  check('8 m beam is 0..L not centred', beam8.min >= -1e-3 && Math.abs(beam8.max - 8) < 0.05);
+
+  for (const [id, len] of [
+    ['beam-shelf', 0.05],
+    ['beam-painted', 0.05],
+    ['beam-h', 0.05],
+    ['beam-cross', 0.02],
+    ['beam-concrete-round', 0.05],
+    ['beam-braided', 0.02],
+    ['beam-braided-cluster', 0.02],
+  ]) {
+    const tiny = forms.recipePartsForPose(id, poseWithExtent(len));
+    check(id + ' rejects degenerate ' + len + ' m length',
+      tiny.variant === '' && tiny.parts.every((p) => p.space === 'reserve'));
+  }
+  const shortVisual = forms.classifyOccupant(
+    occupant({ sizeKind: 'clearance-reserve', poseFlags: 7 }),
+    typeRow('/X.Build_Beam_Shelf_C'),
+    poseWithExtent(0.05),
+  );
+  check('degenerate shelf keeps reserve without cue',
+    shortVisual.visual === 'reserve' && shortVisual.envelope && !shortVisual.cue);
+
+  forms.clearExtensibleCache();
+  check('clearExtensibleCache empties', forms.extensibleCacheSize() === 0);
+  for (let i = 0; i < forms.EXTENSIBLE_CACHE_LIMIT + 12; i++) {
+    forms.recipePartsForPose('beam-metal', poseWithExtent(1 + i * 0.01));
+  }
+  check('extensible cache stays bounded',
+    forms.extensibleCacheSize() > 0 && forms.extensibleCacheSize() <= forms.EXTENSIBLE_CACHE_LIMIT);
+  forms.clearExtensibleCache();
+  check('cache clear after fill', forms.extensibleCacheSize() === 0);
+}
 
 const { regionalBeltParts } = await import(new URL('../map/static/map/regional_models/belt.js', import.meta.url));
 const beltParts = regionalBeltParts([[12,-5,3],[12,2,3],[8,6,5]]);
@@ -497,6 +645,187 @@ for (const height of [1,2,4]) {
   const domainB = occupantPaddedZ(domainModel('/X.Build_UnlistedReserve_C'));
   check('visual mapping cannot alter spatial Z domain', JSON.stringify(domainA) === JSON.stringify(domainB),
     JSON.stringify({domainA,domainB}));
+}
+
+{
+  const liftRow = typeRow("/X.Build_ConveyorLiftMk1_C", "Logistics");
+  const unknownLift = occupant({ sizeKind: "unknown", poseFlags: 3, topTransform: null });
+  const classifiedMissing = forms.classifyOccupant(unknownLift, liftRow);
+  check("lift without topTransform stays marker",
+    classifiedMissing.visual === "uncertain-marker" && classifiedMissing.recipeId === null);
+  const top = { translationM: [0, 0, 4], rotation: [0, 0, 0, 1], rotationPresent: false };
+  const classified = forms.classifyOccupant(occupant({ sizeKind: "unknown", poseFlags: 3, topTransform: top }), liftRow);
+  check("lift with saved topTransform uses lift recipe",
+    classified.recipeId === "lift" && classified.visual === "named-form" && classified.envelope === false);
+  check("lift class mapping is exact",
+    forms.recipeIdForClass("/X.Build_ConveyorLiftMk6_C") === "lift"
+      && forms.recipeIdForClass("/X.Build_ConveyorLiftMk7_C") === null);
+  const pose = new Float32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  const { parts, variant } = forms.recipePartsForPose("lift", pose, { sizeKind: "unknown", topTransform: top });
+  const modelZ = parts.filter((p) => p.space === "model")
+    .flatMap((p) => Array.from(p.positions).filter((_, i) => i % 3 === 2));
+  const span4 = Math.max(...modelZ) - Math.min(...modelZ);
+  check("lift height follows saved 4 m translation",
+    variant.indexOf("T0.00,0.00,4.00") >= 0 && span4 > 4 && span4 < 8);
+  const staticParts = forms.recipeParts("lift");
+  check("lift static recipe does not use catalogue specimen",
+    staticParts.every((p) => p.space === "reserve"));
+  const tall = { translationM: [0, 0, 50], rotation: [0, 0, 0, 1], rotationPresent: false };
+  const tallParts = forms.recipePartsForPose("lift", pose, { sizeKind: "unknown", topTransform: tall }).parts;
+  const tallZ = tallParts.filter((p) => p.space === "model")
+    .flatMap((p) => Array.from(p.positions).filter((_, i) => i % 3 === 2));
+  check("lift does not clamp saved height", Math.max(...tallZ) - Math.min(...tallZ) > 45);
+  const yawTop = { translationM: [0, 0, 4], rotation: [0, 0, -1, 0], rotationPresent: true };
+  const yawed = forms.recipePartsForPose("lift", pose, { sizeKind: "unknown", topTransform: yawTop });
+  check("lift yaw comes from saved relative rotation",
+    yawed.variant.indexOf("Y3.142") >= 0 || yawed.variant.indexOf("Y-3.142") >= 0);
+  const missingGeom = forms.recipePartsForPose("lift", pose, { sizeKind: "unknown", topTransform: null });
+  check("missing topTransform does not fabricate lift solids",
+    missingGeom.variant === "" && missingGeom.parts.every((p) => p.space === "reserve"));
+  const spatialA = forms.classifySpatialOccupant(unknownLift, pose);
+  const spatialB = forms.classifySpatialOccupant(
+    occupant({ sizeKind: "unknown", poseFlags: 3, topTransform: top }),
+    pose,
+  );
+  check("topTransform cannot change spatial classification",
+    spatialA.kind === "origin" && JSON.stringify(spatialA) === JSON.stringify(spatialB));
+  const domainLift = occupantPaddedZ({
+    occupants: [occupant({ sizeKind: "unknown", poseFlags: 3, topTransform: top })],
+    types: [liftRow],
+    poses: pose,
+  });
+  const domainOther = occupantPaddedZ({
+    occupants: [occupant({ sizeKind: "unknown", poseFlags: 3, topTransform: null })],
+    types: [typeRow("/X.Build_Unlisted_C")],
+    poses: pose,
+  });
+  check("lift visual cannot alter spatial Z domain", JSON.stringify(domainLift) === JSON.stringify(domainOther));
+}
+
+{
+  const ladderRow = typeRow("/X.Build_Ladder_C", "Organisation");
+  const unknownLadder = occupant({ sizeKind: "unknown", poseFlags: 3, heightM: null });
+  const classifiedMissing = forms.classifyOccupant(unknownLadder, ladderRow);
+  check("ladder without heightM stays marker",
+    classifiedMissing.visual === "uncertain-marker" && classifiedMissing.recipeId === null);
+  const classified = forms.classifyOccupant(occupant({ sizeKind: "unknown", poseFlags: 3, heightM: 4 }), ladderRow);
+  check("ladder with saved height uses ladder recipe",
+    classified.recipeId === "ladder" && classified.visual === "named-form" && classified.envelope === false);
+  check("ladder class mapping is exact",
+    forms.recipeIdForClass("/X.Build_Ladder_C") === "ladder"
+      && forms.recipeIdForClass("/X.Build_LadderMk2_C") === null);
+  const pose = new Float32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  const { parts, variant } = forms.recipePartsForPose("ladder", pose, { sizeKind: "unknown", heightM: 4 });
+  const modelZ = parts.filter((p) => p.space === "model")
+    .flatMap((p) => Array.from(p.positions).filter((_, i) => i % 3 === 2));
+  const span4 = Math.max(...modelZ) - Math.min(...modelZ);
+  check("ladder height follows saved 4 m",
+    variant === "H4.0" && span4 > 3 && span4 < 6);
+  const staticParts = forms.recipeParts("ladder");
+  check("ladder static recipe does not use catalogue specimen",
+    staticParts.every((p) => p.space === "reserve"));
+  const tallParts = forms.recipePartsForPose("ladder", pose, { sizeKind: "unknown", heightM: 20 }).parts;
+  const tallZ = tallParts.filter((p) => p.space === "model")
+    .flatMap((p) => Array.from(p.positions).filter((_, i) => i % 3 === 2));
+  check("ladder does not clamp saved height", Math.max(...tallZ) - Math.min(...tallZ) > 18);
+  const missingGeom = forms.recipePartsForPose("ladder", pose, { sizeKind: "unknown", heightM: null });
+  check("missing heightM does not fabricate ladder solids",
+    missingGeom.variant === "" && missingGeom.parts.every((p) => p.space === "reserve"));
+  const spatialA = forms.classifySpatialOccupant(unknownLadder, pose);
+  const spatialB = forms.classifySpatialOccupant(
+    occupant({ sizeKind: "unknown", poseFlags: 3, heightM: 20 }),
+    pose,
+  );
+  check("heightM cannot change spatial classification",
+    spatialA.kind === "origin" && JSON.stringify(spatialA) === JSON.stringify(spatialB));
+  const domainLadder = occupantPaddedZ({
+    occupants: [occupant({ sizeKind: "unknown", poseFlags: 3, heightM: 20 })],
+    types: [ladderRow],
+    poses: pose,
+  });
+  const domainOtherLadder = occupantPaddedZ({
+    occupants: [occupant({ sizeKind: "unknown", poseFlags: 3, heightM: null })],
+    types: [typeRow("/X.Build_Unlisted_C")],
+    poses: pose,
+  });
+  check("ladder visual cannot alter spatial Z domain", JSON.stringify(domainLadder) === JSON.stringify(domainOtherLadder));
+
+  const { MAX_OBJECT_PRIMITIVES, exceedsObjectGeometryBudget } = forms;
+  const { primitiveCount } = await import(new URL('../map/static/map/regional_models/ladder.js', import.meta.url));
+  const overHeight = 400;
+  check("400 m ladder exceeds per-object primitive budget",
+    primitiveCount(overHeight) > MAX_OBJECT_PRIMITIVES
+      && exceedsObjectGeometryBudget(BUILDABLE_MODELS.find((m) => m.id === "ladder"), { heightM: overHeight }));
+  const hugeOcc = occupant({ sizeKind: "unknown", poseFlags: 3, heightM: overHeight });
+  const hugeVisual = forms.classifyOccupant(hugeOcc, ladderRow);
+  check("over-budget ladder uses uncertainty marker",
+    hugeVisual.visual === "uncertain-marker" && hugeVisual.recipeId === null);
+  check("over-budget ladder keeps saved heightM", hugeOcc.heightM === overHeight);
+  const hugeParts = forms.recipePartsForPose("ladder", pose, hugeOcc);
+  check("over-budget ladder does not emit rungs",
+    hugeParts.variant === "" && hugeParts.parts.every((p) => p.space === "reserve"));
+  const okHeight = 20;
+  check("20 m ladder stays under budget", primitiveCount(okHeight) <= MAX_OBJECT_PRIMITIVES);
+}
+
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  delete meta.occupants[0].topTransform;
+  const forged = Object.assign({}, named, { metadata: meta });
+  expectFail("reject missing topTransform", new Uint8Array(packVector(forged)), named.request.requestId, "INVALID_FRAME");
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  meta.occupants[0].topTransform = {
+    translationM: [0, 0, 4],
+    rotation: [0, 0, 0, 1],
+    rotationPresent: false,
+    scale3D: [1, 1, 1],
+  };
+  const forged = Object.assign({}, named, { metadata: meta });
+  expectFail("reject extra topTransform keys", new Uint8Array(packVector(forged)), named.request.requestId, "INVALID_FRAME");
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  meta.occupants[0].topTransform = {
+    translationM: [0, 0, 4],
+    rotation: [0, 0, 0, 1],
+    rotationPresent: true,
+  };
+  const forged = Object.assign({}, named, { metadata: meta });
+  const decoded = decodeRegionalScene(new Uint8Array(packVector(forged)), named.request.requestId);
+  check("decode present identity rotation",
+    decoded.occupants[0].topTransform.rotationPresent === true
+      && decoded.occupants[0].topTransform.translationM[2] === 4);
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  meta.occupants[0].topTransform = {
+    translationM: [0, 0, 4],
+    rotation: [0, 0, 0, 0],
+    rotationPresent: true,
+  };
+  const forged = Object.assign({}, named, { metadata: meta });
+  expectFail("reject degenerate topTransform rotation", new Uint8Array(packVector(forged)), named.request.requestId, "INVALID_FRAME");
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  delete meta.occupants[0].heightM;
+  const forged = Object.assign({}, named, { metadata: meta });
+  expectFail("reject missing heightM", new Uint8Array(packVector(forged)), named.request.requestId, "INVALID_FRAME");
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  meta.occupants[0].heightM = 0;
+  const forged = Object.assign({}, named, { metadata: meta });
+  expectFail("reject non-positive heightM", new Uint8Array(packVector(forged)), named.request.requestId, "INVALID_FRAME");
+}
+{
+  const meta = JSON.parse(JSON.stringify(named.metadata));
+  meta.occupants[0].heightM = 4;
+  const forged = Object.assign({}, named, { metadata: meta });
+  const decoded = decodeRegionalScene(new Uint8Array(packVector(forged)), named.request.requestId);
+  check("decode positive heightM", decoded.occupants[0].heightM === 4);
 }
 
 check("legend not color-only", forms.LEGEND_TEXT.indexOf("Named boxes") >= 0);

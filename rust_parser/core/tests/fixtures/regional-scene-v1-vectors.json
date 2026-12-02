@@ -10,15 +10,15 @@
         "requestId": "regional:box", "admissionCount": 1,
         "effectiveBoundsM": {"min": [0, 0, 0], "max": [16, 16, 20]}, "emptyReason": null,
         "types": [{"typePath": "/Fixture/Build_Box.Build_Box_C", "label": "Box", "category": "Foundation", "subcategory": "Floors"}],
-        "occupants": [{"id": "Factory:Box_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "occupant", "sizeKind": "named-box", "poseFlags": 15, "pathState": "not-path", "uncertainty": []}]
+        "occupants": [{"id": "Factory:Box_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "occupant", "sizeKind": "named-box", "poseFlags": 15, "pathState": "not-path", "uncertainty": [], "topTransform": null, "heightM": null}]
       },
       "poses": [[-7, -6, -7, 0, 0, 0, 1, 1, 1, 1, 8, 8, 4, 0, 0, 2]],
       "fragments": [], "vertices": [], "vertexFlags": [],
       "expected": {
-        "metadataBytes": 409, "offsets": [544, 608, 608, 608], "totalBytes": 608,
-        "headerHex": "534d524547334400010000008000000060020000990100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344020020000600200006002000060020000",
+        "metadataBytes": 444, "offsets": [576, 640, 640, 640], "totalBytes": 640,
+        "headerHex": "534d524547334400010000008000000080020000bc0100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344040020000800200008002000080020000",
         "numericSha256": "bc4de90f07900e3cf8370923d945ac032de266db86f39573187f052f4064da24",
-        "frameSha256": "ced89f5c6c3283521f9e57aba4c5d153b5b2c8fa9e23005ffecd942e6f90ec89"
+        "frameSha256": "2e3f2229af612879c66fe02fb7cd5a38a43664536d407b51728bde7f47cea55c"
       }
     },
     {
@@ -29,15 +29,15 @@
         "requestId": "regional:scale", "admissionCount": 1,
         "effectiveBoundsM": {"min": [0, 0, 0], "max": [16, 16, 20]}, "emptyReason": null,
         "types": [{"typePath": "/Fixture/Build_Box.Build_Box_C", "label": "Box", "category": "Foundation", "subcategory": "Floors"}],
-        "occupants": [{"id": "LightweightBuildable:/Fixture/Build_Box.Build_Box_C:0", "typeIndex": 0, "sourceKind": "lightweight", "recordKind": "occupant", "sizeKind": "named-box", "poseFlags": 13, "pathState": "not-path", "uncertainty": ["scale-unknown"]}]
+        "occupants": [{"id": "LightweightBuildable:/Fixture/Build_Box.Build_Box_C:0", "typeIndex": 0, "sourceKind": "lightweight", "recordKind": "occupant", "sizeKind": "named-box", "poseFlags": 13, "pathState": "not-path", "uncertainty": ["scale-unknown"], "topTransform": null, "heightM": null}]
       },
       "poses": [[-7, -6, -7, 0, 0, 0, 1, 0, 0, 0, 8, 8, 4, 0, 0, 2]],
       "fragments": [], "vertices": [], "vertexFlags": [],
       "expected": {
-        "metadataBytes": 472, "offsets": [600, 664, 664, 664], "totalBytes": 664,
-        "headerHex": "534d524547334400010000008000000098020000d80100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344058020000980200009802000098020000",
+        "metadataBytes": 507, "offsets": [640, 704, 704, 704], "totalBytes": 704,
+        "headerHex": "534d5245473344000100000080000000c0020000fb0100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344080020000c0020000c0020000c0020000",
         "numericSha256": "42d0ed0da45f51f8189e5572af52f4c42b3869fb5c4012b7ef0fcc99bd220092",
-        "frameSha256": "3e07c9419a41b0d33ef1a5c61d0753d1d4e3a7339f170d7bac648fe150353cea"
+        "frameSha256": "fd60c89399e5a70c4d226bb1f926bc7f2672447f6e8776ee3a010e02f3ea0fe9"
       }
     },
     {
@@ -48,15 +48,15 @@
         "requestId": "regional:unicode", "admissionCount": 1,
         "effectiveBoundsM": {"min": [0, 0, 0], "max": [16, 16, 20]}, "emptyReason": null,
         "types": [{"typePath": "/Fixture/Build_Storage.Build_Storage_C", "label": "Dépôt", "category": "Organisation", "subcategory": "Storage"}],
-        "occupants": [{"id": "Factory:Dépot_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "occupant", "sizeKind": "clearance-reserve", "poseFlags": 7, "pathState": "not-path", "uncertainty": []}]
+        "occupants": [{"id": "Factory:Dépot_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "occupant", "sizeKind": "clearance-reserve", "poseFlags": 7, "pathState": "not-path", "uncertainty": [], "topTransform": null, "heightM": null}]
       },
       "poses": [[-6, -5, -6, 0, 0, 0, 1, 1, 1, 1, 5, 11, 4, 0, 0, 0]],
       "fragments": [], "vertices": [], "vertexFlags": [],
       "expected": {
-        "metadataBytes": 438, "offsets": [568, 632, 632, 632], "totalBytes": 632,
-        "headerHex": "534d524547334400010000008000000078020000b60100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344038020000780200007802000078020000",
+        "metadataBytes": 473, "offsets": [608, 672, 672, 672], "totalBytes": 672,
+        "headerHex": "534d5245473344000100000080000000a0020000d90100000100000000000000000000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344060020000a0020000a0020000a0020000",
         "numericSha256": "ee2fed1d621be830e9640f00bb291dacd0977a60ccf9d7ee89c72f3a6e4ba305",
-        "frameSha256": "5f22eb5328b96ca1fb5509c9c356703e423ba7daa671e31166b5177cf65af86d"
+        "frameSha256": "40c989235a64db44b28c10cdfaf8ee9e059792f2e0e21b680c975d9bb525eba0"
       }
     },
     {
@@ -67,17 +67,17 @@
         "requestId": "regional:path", "admissionCount": 1,
         "effectiveBoundsM": {"min": [0, 0, 0], "max": [16, 16, 20]}, "emptyReason": null,
         "types": [{"typePath": "/Fixture/Build_Path.Build_Path_C", "label": "Path", "category": "Logistics", "subcategory": null}],
-        "occupants": [{"id": "Factory:Path_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "path", "sizeKind": "unknown", "poseFlags": 3, "pathState": "linear", "uncertainty": []}]
+        "occupants": [{"id": "Factory:Path_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "path", "sizeKind": "unknown", "poseFlags": 3, "pathState": "linear", "uncertainty": [], "topTransform": null, "heightM": null}]
       },
       "poses": [[-8, -8, -10, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]],
       "fragments": [[0, 0, 2, 0], [0, 2, 2, 0]],
       "vertices": [[-8, -6, -5, 0, 0, 0, 0, 0, 0], [8, -6, -5, 0, 1, 2, 0, 0, 0], [8, 6, -5, 0, 0, 0, 0, 0, 0], [-8, 6, -5, 0, 0, 0, 0, 0, 0]],
       "vertexFlags": [4, 1, 4, 4],
       "expected": {
-        "metadataBytes": 400, "offsets": [528, 592, 624, 768], "totalBytes": 784,
-        "headerHex": "534d524547334400010000008000000010030000900100000100000002000000040000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344010020000500200007002000000030000",
+        "metadataBytes": 435, "offsets": [568, 632, 664, 808], "totalBytes": 824,
+        "headerHex": "534d524547334400010000008000000038030000b30100000100000002000000040000000000000000000000000020400000000000002040000000000000244000000000000000000000000000000000000000000000000000000000000030400000000000003040000000000000344038020000780200009802000028030000",
         "numericSha256": "1b69acb3fb2fc8628ca193a3905a4fda0d181482e301d9e6c5591cf4411f0dd1",
-        "frameSha256": "05ebbb468b65deeaced83028b901b55e10effbc6f3f90caf5a741e75443a2f22"
+        "frameSha256": "b13a8421c38cc5d3cb09fcda6d9b881cf1c8a950db41e1fe33040317dc9080e0"
       }
     },
     {
@@ -101,15 +101,15 @@
         "requestId": "regional:contact", "admissionCount": 1,
         "effectiveBoundsM": {"min": [0, 0, 5], "max": [16, 16, 5]}, "emptyReason": null,
         "types": [{"typePath": "/Fixture/Build_Path.Build_Path_C", "label": "Path", "category": "Logistics", "subcategory": null}],
-        "occupants": [{"id": "Factory:Contact_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "path", "sizeKind": "unknown", "poseFlags": 3, "pathState": "linear", "uncertainty": []}]
+        "occupants": [{"id": "Factory:Contact_1", "typeIndex": 0, "sourceKind": "actor", "recordKind": "path", "sizeKind": "unknown", "poseFlags": 3, "pathState": "linear", "uncertainty": [], "topTransform": null, "heightM": null}]
       },
       "poses": [[-8, -8, -5, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]],
       "fragments": [[0, 0, 1, 0]], "vertices": [[-8, -8, 0, 0, 0, 0, 0, 0, 0]], "vertexFlags": [4],
       "expected": {
-        "metadataBytes": 405, "offsets": [536, 600, 616, 656], "totalBytes": 664,
-        "headerHex": "534d524547334400010000008000000098020000950100000100000001000000010000000000000000000000000020400000000000002040000000000000144000000000000000000000000000000000000000000000144000000000000030400000000000003040000000000000144018020000580200006802000090020000",
+        "metadataBytes": 440, "offsets": [568, 632, 648, 688], "totalBytes": 696,
+        "headerHex": "534d5245473344000100000080000000b8020000b801000001000000010000000100000000000000000000000000204000000000000020400000000000001440000000000000000000000000000000000000000000001440000000000000304000000000000030400000000000001440380200007802000088020000b0020000",
         "numericSha256": "a38f78445a5bf2b1ae0ee80e73c6e3704fdac065366c8938754da9538a0592a6",
-        "frameSha256": "0dbefc8f9559f6049c049e02fc07679650b8a12b360badd8c6269e424d8ddd4b"
+        "frameSha256": "d4ed8d863526a022d4c40952425117cbe61dfc58ca49a12875c385c63a034bc8"
       }
     }
   ]

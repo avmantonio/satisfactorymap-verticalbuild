@@ -342,6 +342,23 @@ pub struct LocalVolume {
     pub class_reserve_length: bool,
 }
 
+/// Actor-local upper-head pose from `mTopTransform` (UE cm → metres).
+/// Visual only: membership, pose stride and sizeKind ignore this field.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TopTransform {
+    pub translation_m: [f64; 3],
+    pub rotation: [f64; 4],
+    pub rotation_present: bool,
+}
+
+/// Relative `mTopTransform.Rotation`. Omitted serializes as Unreal identity
+/// (`[0,0,0,1]`) with `rotation_present = false`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RelativeRotation {
+    Omitted,
+    Present([f64; 4]),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceRecord {
     pub id: String,
@@ -352,6 +369,10 @@ pub struct SourceRecord {
     pub scale: Option<[f64; 3]>,
     pub volume: Option<LocalVolume>,
     pub path: PathGeom,
+    pub top_transform: Option<TopTransform>,
+    /// Visual-only instance height in metres (`mNumSegments` × class MeshHeight).
+    /// Membership, pose stride and sizeKind ignore this field.
+    pub height_m: Option<f64>,
 }
 
 impl RegionalRequest {
@@ -599,10 +620,17 @@ pub fn type_label_and_category(type_path: &str) -> (String, String, Option<Strin
     (label, category, subcategory)
 }
 
-pub fn classify_volume(type_path: &str, beam_length_cm: Option<f64>) -> Option<LocalVolume> {
-    let entry = gamedata::get().buildings.get(short_class_name(type_path))?;
+pub fn classify_volume(
+    type_path: &str,
+    beam_length_cm: Option<f64>,
+    pole_height_cm: Option<f64>,
+) -> Option<LocalVolume> {
+    let short = short_class_name(type_path);
+    let entry = gamedata::get().buildings.get(short)?;
     let named = named_extent_m(entry);
-    let clearance = clearance_union_m(entry);
+    // Docs clearance wins; curated overlay fills empty Docs clearance only.
+    // Both feed occupancy AABBs (intersection, admitted count, 8000 cap).
+    let clearance = clearance_union_m(entry).or_else(|| curated_clearance_union_m(short));
     let adaptive = is_adaptive_beam(entry);
     if adaptive {
         let Some((offset, mut extent)) = clearance else {
@@ -651,14 +679,62 @@ pub fn classify_volume(type_path: &str, beam_length_cm: Option<f64>) -> Option<L
             offset_m: [0.0, 0.0, 0.0],
             class_reserve_length: false,
         }),
-        (None, Some((offset, extent))) => Some(LocalVolume {
+        (None, Some((offset, extent))) => {
+            apply_adjustable_pole_height(short, offset, extent, pole_height_cm)
+        }
+        (None, None) => None,
+    }
+}
+
+pub fn is_adjustable_pole_class(short_class: &str) -> bool {
+    matches!(
+        short_class,
+        "Build_PipelineSupport_C" | "Build_ConveyorPole_C"
+    )
+}
+
+/// Stretch curated/docs Z clearance to the saved pole height (cm → m), keeping
+/// the floor (`offset.z - extent.z/2`). This changes the world AABB used for
+/// regional intersection and the 8000 occupant cap. Missing/non-positive
+/// height keeps the class box and marks `class_reserve_length`.
+fn apply_adjustable_pole_height(
+    short_class: &str,
+    offset: [f64; 3],
+    extent: [f64; 3],
+    pole_height_cm: Option<f64>,
+) -> Option<LocalVolume> {
+    if !is_adjustable_pole_class(short_class) {
+        return Some(LocalVolume {
             size_kind: SizeKind::ClearanceReserve,
             extent_m: extent,
             offset_m: offset,
             class_reserve_length: false,
-        }),
-        (None, None) => None,
+        });
     }
+    if let Some(h_cm) = pole_height_cm {
+        if h_cm.is_finite() && h_cm > 0.0 {
+            let height_m = h_cm / 100.0;
+            let min_z = offset[2] - extent[2] / 2.0;
+            let mut extent = extent;
+            let mut offset = offset;
+            extent[2] = height_m;
+            offset[2] = min_z + height_m / 2.0;
+            if extent.iter().all(|&e| e.is_finite() && e > 0.0) && finite_vec3(offset) {
+                return Some(LocalVolume {
+                    size_kind: SizeKind::ClearanceReserve,
+                    extent_m: extent,
+                    offset_m: offset,
+                    class_reserve_length: false,
+                });
+            }
+        }
+    }
+    Some(LocalVolume {
+        size_kind: SizeKind::ClearanceReserve,
+        extent_m: extent,
+        offset_m: offset,
+        class_reserve_length: true,
+    })
 }
 
 fn named_extent_m(entry: &Value) -> Option<[f64; 3]> {
@@ -701,8 +777,19 @@ fn longest_axis(extent: [f64; 3]) -> usize {
 }
 
 fn clearance_union_m(entry: &Value) -> Option<([f64; 3], [f64; 3])> {
-    let boxes = match entry.get("clearance") {
-        Some(Value::Array(boxes)) if !boxes.is_empty() => boxes,
+    clearance_array_union_m(entry.get("clearance")?)
+}
+
+/// Curated boxes from `buildingClearance.json`. Used when Docs `clearance`
+/// is empty; never consulted when Docs already has boxes. These boxes are
+/// occupancy: they participate in AABB intersection, admission and the 8000 cap.
+fn curated_clearance_union_m(short_class: &str) -> Option<([f64; 3], [f64; 3])> {
+    clearance_array_union_m(gamedata::get().building_clearance.get(short_class)?)
+}
+
+fn clearance_array_union_m(boxes_value: &Value) -> Option<([f64; 3], [f64; 3])> {
+    let boxes = match boxes_value {
+        Value::Array(boxes) if !boxes.is_empty() => boxes,
         _ => return None,
     };
     let mut have = false;
@@ -789,6 +876,127 @@ fn json_vec3(value: Option<&Value>) -> Option<[f64; 3]> {
     ])
 }
 
+pub fn is_ladder_class(short_class: &str) -> bool {
+    short_class == "Build_Ladder_C"
+}
+
+/// Visual-only ladder height. `num_segments` is saved `mNumSegments`;
+/// `mesh_height_cm` is the class repeating-segment length, never the instance.
+/// Non-ladder classes, non-positive segments, or non-positive mesh height
+/// yield None. Does not invent a classified volume.
+pub fn assemble_ladder_height_m(
+    short_class: &str,
+    num_segments: Option<i32>,
+    mesh_height_cm: Option<f64>,
+) -> Option<f64> {
+    if !is_ladder_class(short_class) {
+        return None;
+    }
+    let n = num_segments?;
+    if n <= 0 {
+        return None;
+    }
+    let mesh_cm = mesh_height_cm?;
+    if !(mesh_cm.is_finite() && mesh_cm > 0.0) {
+        return None;
+    }
+    let height_m = f64::from(n) * mesh_cm / 100.0;
+    (height_m.is_finite() && height_m > 0.0).then_some(height_m)
+}
+
+fn class_mesh_height_cm(short_class: &str) -> Option<f64> {
+    let entry = gamedata::get().buildings.get(short_class)?;
+    let n = entry
+        .get("adaptiveLength")?
+        .get("MeshHeight")
+        .and_then(Value::as_f64)?;
+    (n.is_finite() && n > 0.0).then_some(n)
+}
+
+fn read_ladder_height(type_path: &str, props: &PropList, data: &[u8]) -> Option<f64> {
+    let cls = short_class_name(type_path);
+    assemble_ladder_height_m(cls, props::int(props, data, b"mNumSegments"), class_mesh_height_cm(cls))
+}
+
+/// Saved adjustable-pole height in centimetres (`mHeight`). Non-pole classes
+/// and missing/non-positive values yield None.
+fn read_pole_height_cm(type_path: &str, props: &PropList, data: &[u8]) -> Option<f64> {
+    if !is_adjustable_pole_class(short_class_name(type_path)) {
+        return None;
+    }
+    let h = props::float(props, data, b"mHeight")?;
+    (h.is_finite() && h > 0.0).then_some(h)
+}
+
+pub fn is_conveyor_lift_class(short_class: &str) -> bool {
+    matches!(
+        short_class,
+        "Build_ConveyorLiftMk1_C"
+            | "Build_ConveyorLiftMk2_C"
+            | "Build_ConveyorLiftMk3_C"
+            | "Build_ConveyorLiftMk4_C"
+            | "Build_ConveyorLiftMk5_C"
+            | "Build_ConveyorLiftMk6_C"
+    )
+}
+
+/// Assemble a visual-only lift head pose. Missing/nonfinite translation or a
+/// present invalid quaternion yields None. Omitted rotation is Unreal identity
+/// with `rotation_present = false`. Non-lift classes never produce a value.
+pub fn assemble_top_transform(
+    short_class: &str,
+    translation_cm: Option<[f64; 3]>,
+    rotation: RelativeRotation,
+) -> Option<TopTransform> {
+    if !is_conveyor_lift_class(short_class) {
+        return None;
+    }
+    let translation_cm = translation_cm?;
+    if !finite_vec3(translation_cm) {
+        return None;
+    }
+    let (rotation, rotation_present) = match rotation {
+        RelativeRotation::Omitted => ([0.0, 0.0, 0.0, 1.0], false),
+        RelativeRotation::Present(q) => {
+            if !q.iter().all(|c| c.is_finite()) {
+                return None;
+            }
+            let norm_sq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+            if !(norm_sq > 0.0) {
+                return None;
+            }
+            (q, true)
+        }
+    };
+    Some(TopTransform {
+        translation_m: [
+            translation_cm[0] / 100.0,
+            translation_cm[1] / 100.0,
+            translation_cm[2] / 100.0,
+        ],
+        rotation,
+        rotation_present,
+    })
+}
+
+fn read_top_transform(type_path: &str, props: &PropList, data: &[u8]) -> Option<TopTransform> {
+    let cls = short_class_name(type_path);
+    if !is_conveyor_lift_class(cls) {
+        return None;
+    }
+    let inner = match find_prop(props, data, b"mTopTransform") {
+        Some(PropertyValue::Struct(StructValue::Props(inner))) => inner,
+        _ => return None,
+    };
+    let translation = vector_prop(inner, data, b"Translation");
+    let rotation = match find_prop(inner, data, b"Rotation") {
+        None => RelativeRotation::Omitted,
+        Some(PropertyValue::Struct(StructValue::Quat(q))) => RelativeRotation::Present(*q),
+        Some(_) => return None,
+    };
+    assemble_top_transform(cls, translation, rotation)
+}
+
 pub fn visit_source_records(
     store: &SaveStore,
     request_id: &str,
@@ -828,7 +1036,16 @@ pub fn visit_source_records(
             let scale = scale_is_known(scale_src).then_some(scale_src);
             let object = scan.parse_object((li, oi));
             let beam_length = object.as_ref().and_then(|o| props::float(&o.properties, data, b"BeamLength"));
-            let volume = classify_volume(&type_path, beam_length);
+            let pole_height = object
+                .as_ref()
+                .and_then(|o| read_pole_height_cm(&type_path, &o.properties, data));
+            let volume = classify_volume(&type_path, beam_length, pole_height);
+            let top_transform = object
+                .as_ref()
+                .and_then(|o| read_top_transform(&type_path, &o.properties, data));
+            let height_m = object
+                .as_ref()
+                .and_then(|o| read_ladder_height(&type_path, &o.properties, data));
             let path = if is_path_capable(&type_path) {
                 match object.as_ref() {
                     Some(object) => read_path_geom(
@@ -853,6 +1070,8 @@ pub fn visit_source_records(
                 scale,
                 volume,
                 path,
+                top_transform,
+                height_m,
             })?;
         }
     }
@@ -883,7 +1102,19 @@ pub fn visit_source_records(
                         .data_property
                         .as_ref()
                         .and_then(|pl| props::float(pl, data, b"BeamLength"));
-                    let volume = classify_volume(&type_path, beam_length);
+                    let pole_height = instance
+                        .data_property
+                        .as_ref()
+                        .and_then(|pl| read_pole_height_cm(&type_path, pl, data));
+                    let volume = classify_volume(&type_path, beam_length, pole_height);
+                    let top_transform = instance
+                        .data_property
+                        .as_ref()
+                        .and_then(|pl| read_top_transform(&type_path, pl, data));
+                    let height_m = instance
+                        .data_property
+                        .as_ref()
+                        .and_then(|pl| read_ladder_height(&type_path, pl, data));
                     visit(SourceRecord {
                         id,
                         type_path: type_path.clone(),
@@ -893,6 +1124,8 @@ pub fn visit_source_records(
                         scale,
                         volume,
                         path: PathGeom::NotPath,
+                        top_transform,
+                        height_m,
                     })?;
                 }
             }

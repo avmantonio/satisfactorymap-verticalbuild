@@ -4,11 +4,13 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { BELT_CLASSES, regionalBeltParts } from "./regional_models/belt.js";
+import { PIPE_CLASSES, pipeRadiusForClass, regionalPipeParts } from "./regional_models/pipeline.js";
 import { MODEL_MATERIALS } from "./regional_models/registry.js";
 import {
   classifyOccupant,
   classifySpatialOccupant,
-  recipeParts,
+  recipePartsForPose,
+  clearExtensibleCache,
   LEGEND_TEXT,
   visualLegendEntries,
   NEUTRAL_RESERVE_COLOR,
@@ -759,7 +761,7 @@ export async function createRegionalScene(options) {
     const records = model.occupants.map((occupant, index) => {
       const pose = model.poses.subarray(index * 16, index * 16 + 16);
       const typeRow = model.types[occupant.typeIndex];
-      const classification = classifyOccupant(occupant, typeRow);
+      const classification = classifyOccupant(occupant, typeRow, pose);
       const spatial = classifySpatialOccupant(occupant, pose);
       return {
         occupant,
@@ -815,7 +817,13 @@ export async function createRegionalScene(options) {
       if (visual === "static-path" || visual === "uncertain-marker") {
         return;
       }
-      const parts = recipeParts(record.classification.recipeId);
+      // Extensible models get a per-length procedural variant; the batch
+      // key carries the variant so each length is instanced separately.
+      const { parts, variant } = recipePartsForPose(
+        record.classification.recipeId,
+        record.pose,
+        record.occupant,
+      );
       const hand = handedness(record.pose);
       parts.forEach((item) => {
         const isEnvelope = item.name === "envelope" || item.kind === "wire";
@@ -823,7 +831,7 @@ export async function createRegionalScene(options) {
           ? NEUTRAL_RESERVE_COLOR
           : item.color || record.classification.color;
         const space = item.space || "reserve";
-        const key = [record.classification.recipeId, item.name, space, hand, color, item.kind].join("|");
+        const key = [record.classification.recipeId, item.name, space, hand, color, item.kind, space === "model" ? variant : ""].join("|");
         record.batchKeys.push(key);
         if (item.kind === "solid") {
           obtainSolid(key, item.positions, color, item.opacity, space).indices.push(index);
@@ -914,6 +922,35 @@ export async function createRegionalScene(options) {
       }
     }
     const beltBatches = Array.from(beltSources, ([key, sources]) => {
+      const geometry = bindDynamicGeometry(sources.reduce((n, part) => n + part.positions.length, 0), false);
+      const material = new THREE.MeshLambertMaterial({color:MODEL_MATERIALS[key], side:THREE.DoubleSide});
+      ledger.add("materials", material, (item) => item.dispose());
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return {mesh, geometry, material, sources};
+    });
+
+    // Pipes repeat the belt batch pattern: swept fixed section along
+    // saved fragments, reused per filter, never a fixed-length mesh.
+    const pipeSources = new Map();
+    for (let f = 0; f < model.counts.fragments; f++) {
+      const [owner, first, count] = model.fragments.subarray(f * 4, f * 4 + 3);
+      const record = records[owner];
+      if (!record || record.classification.visual !== "static-path" || count < 2) continue;
+      const short = shortClassName(record.classification.typePath);
+      if (!PIPE_CLASSES.includes(short)) continue;
+      const points = [];
+      for (let i = 0; i < count; i++) {
+        const base = (first + i) * 9;
+        points.push([model.vertices[base], model.vertices[base + 1], model.vertices[base + 2]]);
+      }
+      for (const part of regionalPipeParts(points, pipeRadiusForClass(short))) {
+        if (!pipeSources.has(part.key)) pipeSources.set(part.key, []);
+        pipeSources.get(part.key).push({owner, positions:part.positions});
+      }
+    }
+    const pipeBatches = Array.from(pipeSources, ([key, sources]) => {
       const geometry = bindDynamicGeometry(sources.reduce((n, part) => n + part.positions.length, 0), false);
       const material = new THREE.MeshLambertMaterial({color:MODEL_MATERIALS[key], side:THREE.DoubleSide});
       ledger.add("materials", material, (item) => item.dispose());
@@ -1158,6 +1195,21 @@ export async function createRegionalScene(options) {
         ] : [];
         batch.mesh.visible = positions.length > 0;
       });
+      pipeBatches.forEach((batch) => {
+        const positions = [];
+        batch.sources.forEach((part) => {
+          if (records[part.owner].drawn) {
+            for (const value of part.positions) positions.push(value);
+          }
+        });
+        writeDynamicBuffers(batch.geometry, positions, null);
+        batch.geometry.computeVertexNormals();
+        batch.material.clippingPlanes = zClip ? [
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -zClip.min),
+          new THREE.Plane(new THREE.Vector3(0, 0, -1), zClip.max),
+        ] : [];
+        batch.mesh.visible = positions.length > 0;
+      });
 
       const readout = statusFor(model, records, visibilityMask, visualZ);
       summary.textContent = readout.summary;
@@ -1331,6 +1383,7 @@ export async function createRegionalScene(options) {
         });
         renderer.renderLists && renderer.renderLists.dispose && renderer.renderLists.dispose();
         ledger.dispose();
+        clearExtensibleCache();
         attached = false;
       },
       inspect() {
@@ -1401,6 +1454,11 @@ export async function createRegionalScene(options) {
             visible: batch.mesh.visible,
             clippingPlanes: batch.material.clippingPlanes.length,
           })),
+          pipeSurfaces: pipeBatches.map((batch) => ({
+            vertices: batch.geometry.drawRange.count,
+            visible: batch.mesh.visible,
+            clippingPlanes: batch.material.clippingPlanes.length,
+          })),
         };
       },
     };
@@ -1409,6 +1467,7 @@ export async function createRegionalScene(options) {
     return handle;
   } catch (error) {
     ledger.dispose();
+    clearExtensibleCache();
     throw mapBuildError(error);
   }
 }

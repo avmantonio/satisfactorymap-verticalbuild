@@ -10,8 +10,9 @@ export const REGIONAL_MAX_FRAME_BYTES = 67108864;
 const TYPE_KEYS = ["typePath", "label", "category", "subcategory"];
 const OCCUPANT_KEYS = [
   "id", "typeIndex", "sourceKind", "recordKind", "sizeKind",
-  "poseFlags", "pathState", "uncertainty",
+  "poseFlags", "pathState", "uncertainty", "topTransform", "heightM",
 ];
+const TOP_TRANSFORM_KEYS = ["translationM", "rotation", "rotationPresent"];
 const META_KEYS = [
   "requestId", "admissionCount", "effectiveBoundsM", "emptyReason", "types", "occupants",
 ];
@@ -308,6 +309,13 @@ function requireInt(value, label) {
   return value;
 }
 
+function requireBoolean(value, label) {
+  if (typeof value !== "boolean") {
+    throw invalidFrame(label + " is not a boolean");
+  }
+  return value;
+}
+
 function requireFinite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw invalidFrame(label + " is not a finite number");
@@ -324,6 +332,47 @@ function vec3(value, label) {
     requireFinite(value[1], label + "[1]"),
     requireFinite(value[2], label + "[2]"),
   ];
+}
+
+function vec4(value, label) {
+  if (!Array.isArray(value) || value.length !== 4) {
+    throw invalidFrame(label + " is not a 4-vector");
+  }
+  return [
+    requireFinite(value[0], label + "[0]"),
+    requireFinite(value[1], label + "[1]"),
+    requireFinite(value[2], label + "[2]"),
+    requireFinite(value[3], label + "[3]"),
+  ];
+}
+
+function parseHeightM(value) {
+  if (value === null) {
+    return null;
+  }
+  const heightM = requireFinite(value, "heightM");
+  if (!(heightM > 0)) {
+    throw invalidFrame("heightM must be positive");
+  }
+  return heightM;
+}
+
+function parseTopTransform(value) {
+  if (value === null) {
+    return null;
+  }
+  exactKeys(value, TOP_TRANSFORM_KEYS, "topTransform");
+  const translationM = vec3(value.translationM, "topTransform.translationM");
+  const rotation = vec4(value.rotation, "topTransform.rotation");
+  const rotationPresent = requireBoolean(value.rotationPresent, "topTransform.rotationPresent");
+  if (rotationPresent) {
+    if (!(Math.hypot(rotation[0], rotation[1], rotation[2], rotation[3]) > 0)) {
+      throw invalidFrame("topTransform.rotation is degenerate");
+    }
+  } else if (rotation[0] !== 0 || rotation[1] !== 0 || rotation[2] !== 0 || rotation[3] !== 1) {
+    throw invalidFrame("omitted topTransform.rotation must be identity");
+  }
+  return { translationM, rotation, rotationPresent };
 }
 
 function sameF64(a, b) {
@@ -670,6 +719,8 @@ export function decodeRegionalScene(bytes, expectedRequestId) {
       poseFlags,
       pathState: row.pathState,
       uncertainty: row.uncertainty.slice(),
+      topTransform: parseTopTransform(row.topTransform),
+      heightM: parseHeightM(row.heightM),
     });
   }
   if (usedTypes.size !== types.length) {
