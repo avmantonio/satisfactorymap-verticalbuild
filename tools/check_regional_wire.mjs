@@ -411,9 +411,11 @@ for (const model of BUILDABLE_MODELS) {
   }
 }
 check('glass remains translucent', forms.recipeParts('window-cue').some(p => p.kind === 'solid' && p.opacity < .5));
-check('FICSIT wall retains its orange framed material',
+// wall-panel es panel macizo naranja v27 (2026-12-02, lista aprobada):
+// se pierde el bastidor ámbar anterior a propósito.
+check('FICSIT wall is solid orange panel (v27)',
   forms.recipeParts('wall-panel').some(p => p.name === 'model-orange')
-    && forms.recipeParts('wall-panel').some(p => p.name === 'model-amber'));
+    && !forms.recipeParts('wall-panel').some(p => p.name === 'model-amber'));
 check('industrial container keeps its own form', forms.recipeIdForClass('/X.Build_StorageContainerMk2_C') !== forms.recipeIdForClass('/X.Build_StorageContainerMk1_C'));
 check('unmodeled window pattern keeps fallback', forms.recipeIdForClass('/X.Build_Wall_Window_8x4_06_C') === null);
 
