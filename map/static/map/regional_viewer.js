@@ -20,6 +20,7 @@ var RegionalViewer = (function() {
   var codecModule = null;
   var host = null;
   var releaseTypes = null;
+  var releaseRegionalCounts = null;
   var endAltitude = null;
   var unsubInvalidated = null;
   var unsubVisibility = null;
@@ -437,6 +438,10 @@ var RegionalViewer = (function() {
       unsubVisibility();
       unsubVisibility = null;
     }
+    if (releaseRegionalCounts) {
+      try { releaseRegionalCounts(); } catch (error) { /* release is idempotent */ }
+      releaseRegionalCounts = null;
+    }
     if (releaseTypes) {
       try { releaseTypes(); } catch (error) { /* release is idempotent */ }
       releaseTypes = null;
@@ -748,6 +753,7 @@ var RegionalViewer = (function() {
       hideLeaflet(false);
       throw error;
     }
+    releaseRegionalCounts = Filters.beginRegionalCountView(model.types || [], model.occupants || []);
     announce("");
     syncChrome();
     unsubVisibility = Filters.onVisibilityChanged(onVisibilityChanged);

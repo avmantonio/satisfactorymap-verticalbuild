@@ -44,6 +44,9 @@ var Filters = {};
   var regionalMarkOccupants = null;
   var regionalTempTypes = [];
   var regionalTypes = [];
+  // Only build-menu groups participate in the regional 3D count overlay.
+  var regionalCountGroups = [];
+  var activeRegionalCountView = null;
 
   function notifyVisibility() {
     visibilityListeners.forEach(function(listener) {
@@ -512,8 +515,10 @@ var Filters = {};
       labelEl.title = row.hint;
     }
     rowDiv.appendChild(labelEl);
-    rowDiv.appendChild(el("span", "count", String(row.count)));
+    var countEl = el("span", "count", String(row.count));
+    rowDiv.appendChild(countEl);
     childrenDiv.appendChild(rowDiv);
+    row.countElement = countEl;
     // Building rows (see buildingSearchEntries) hang onto their own checkbox
     // so the search bar's show/hide toggle can drive this exact element --
     // one source of truth for a building's visibility, whether it's flipped
@@ -533,6 +538,41 @@ var Filters = {};
     return checkbox;
   }
 
+  function registerRegionalCountGroup(labelElement, label, rows) {
+    if (!labelElement || !label || !Array.isArray(rows)) {
+      return;
+    }
+    regionalCountGroups.push({
+      labelElement: labelElement,
+      label: label,
+      rows: rows.slice(),
+      globalText: labelElement.textContent,
+    });
+  }
+
+  function regionalCountForTypePaths(typePaths, countsByType) {
+    var count = 0;
+    var seen = new Set();
+    (typePaths || []).forEach(function(typePath) {
+      if (!typePath || seen.has(typePath)) {
+        return;
+      }
+      seen.add(typePath);
+      count += countsByType.get(typePath) || 0;
+    });
+    return count;
+  }
+
+  function regionalCountForRows(rows, countsByType) {
+    var typePaths = [];
+    (rows || []).forEach(function(row) {
+      if (row && Array.isArray(row.typePaths)) {
+        typePaths = typePaths.concat(row.typePaths);
+      }
+    });
+    return regionalCountForTypePaths(typePaths, countsByType);
+  }
+
   // Renders one collapsible group with a master checkbox (toggling it
   // flips every checkbox inside, recursively) and an expand/collapse toggle.
   // `content` is either:
@@ -540,7 +580,8 @@ var Filters = {};
   //   - a function(childrenDiv) -> {buckets: [...all leaf buckets inside...],
   //     checkboxes: [...immediate child group/row checkboxes...]} for nesting
   //     other renderGroup() calls inside this one.
-  // Returns {buckets, checkbox} so a caller can nest this group inside another.
+  // Returns {buckets, checkbox, titleLabel} so callers can nest this group
+  // and, for build-menu groups, register a temporary regional total.
   function renderGroup(container, title, renderType, swatchColor, content, options) {
     options = options || {};
     var group = el("div", "filterGroup");
@@ -563,7 +604,8 @@ var Filters = {};
     titleRow.appendChild(parentToggle.wrapper);
 
     titleRow.appendChild(makeIcon(renderType, swatchColor, options.iconUrl));
-    titleRow.appendChild(el("span", "groupLabel", title));
+    var groupLabelEl = el("span", "groupLabel", title);
+    titleRow.appendChild(groupLabelEl);
     group.appendChild(titleRow);
 
     var childrenDiv = el("div", "filterChildren");
@@ -630,6 +672,14 @@ var Filters = {};
       });
     }
 
+    if (options.regionalCountGroup) {
+      registerRegionalCountGroup(
+        groupLabelEl,
+        options.regionalCountGroup.label,
+        options.regionalCountGroup.rows
+      );
+    }
+
     parentCheckbox.addEventListener("change", function() {
       var checked = parentCheckbox.checked;
       // Update every descendant checkbox's visual state and every leaf
@@ -658,7 +708,7 @@ var Filters = {};
       redrawBuckets();
     });
 
-    return { buckets: allBuckets, checkbox: parentCheckbox };
+    return { buckets: allBuckets, checkbox: parentCheckbox, titleLabel: groupLabelEl };
   }
 
   // Every top-level category (Resource Nodes, Extraction, ..., Entities,
@@ -695,6 +745,87 @@ var Filters = {};
     return function() {
       visibilityListeners = visibilityListeners.filter(function(item) { return item !== listener; });
     };
+  };
+
+  function clearRegionalCountView() {
+    if (activeRegionalCountView) {
+      activeRegionalCountView.release();
+    }
+  }
+
+  // The renderer/model already represents the queried region. Overlay its
+  // class counts on the build-menu rows without changing their global values;
+  // the returned release restores the exact prior text and is idempotent.
+  Filters.beginRegionalCountView = function(types, occupants) {
+    clearRegionalCountView();
+    types = types || [];
+    occupants = occupants || [];
+
+    var countsByType = new Map();
+    types.forEach(function(typeRow) {
+      if (typeRow && typeRow.typePath) {
+        countsByType.set(typeRow.typePath, 0);
+      }
+    });
+    occupants.forEach(function(occupant) {
+      var typeRow = occupant && types[occupant.typeIndex];
+      if (!typeRow || !typeRow.typePath) {
+        var err = new Error("A regional occupant has no filterable type");
+        err.name = "RegionalError";
+        err.code = "VISIBILITY_UNMAPPED";
+        err.details = { typeIndex: occupant && occupant.typeIndex };
+        throw err;
+      }
+      countsByType.set(typeRow.typePath, (countsByType.get(typeRow.typePath) || 0) + 1);
+    });
+
+    var rows = new Set();
+    regionalCountGroups.forEach(function(group) {
+      group.rows.forEach(function(row) { rows.add(row); });
+    });
+    var rowUpdates = [];
+    rows.forEach(function(row) {
+      if (!row.countElement) {
+        return;
+      }
+      rowUpdates.push({
+        element: row.countElement,
+        globalText: row.countElement.textContent,
+        regionalText: String(regionalCountForTypePaths(row.typePaths, countsByType)),
+      });
+    });
+    var groupUpdates = regionalCountGroups.map(function(group) {
+      return {
+        element: group.labelElement,
+        globalText: group.globalText,
+        regionalText: group.label + " (" + regionalCountForRows(group.rows, countsByType) + ")",
+      };
+    });
+
+    var view = { released: false, rows: rowUpdates, groups: groupUpdates };
+    view.release = function() {
+      if (view.released) {
+        return;
+      }
+      view.released = true;
+      view.rows.forEach(function(update) {
+        update.element.textContent = update.globalText;
+      });
+      view.groups.forEach(function(update) {
+        update.element.textContent = update.globalText;
+      });
+      if (activeRegionalCountView === view) {
+        activeRegionalCountView = null;
+      }
+    };
+    activeRegionalCountView = view;
+    view.rows.forEach(function(update) {
+      update.element.textContent = update.regionalText;
+    });
+    view.groups.forEach(function(update) {
+      update.element.textContent = update.regionalText;
+    });
+    return view.release;
   };
 
   Filters.registerRegionalTypes = function(types) {
@@ -922,7 +1053,11 @@ var Filters = {};
     // (which would otherwise keep fighting the "active" class below, since
     // titleRow gets physically relocated but keeps whatever listeners
     // renderGroup attached to it) is skipped entirely for this level.
-    var result = renderGroup(staging, title, renderType, swatchColor, content, { iconUrl: options.iconUrl, noExpandToggle: true });
+    var result = renderGroup(staging, title, renderType, swatchColor, content, {
+      iconUrl: options.iconUrl,
+      noExpandToggle: true,
+      regionalCountGroup: options.regionalCountGroup,
+    });
     var group = staging.firstChild;
     var titleRow = group.firstElementChild; // Appended first inside renderGroup.
     var childrenDiv = group.lastElementChild; // Appended second inside renderGroup.
@@ -1786,17 +1921,27 @@ var Filters = {};
     }
 
     if (usedSubs.length === 0) {
-      renderTopLevelCategory(navList, detailPane, category + " (" + total + ")", "rect", color, looseRows);
+      renderTopLevelCategory(
+        navList, detailPane, category + " (" + total + ")", "rect", color, looseRows,
+        { regionalCountGroup: { label: category, rows: looseRows } }
+      );
       return;
     }
 
+    var categoryRows = looseRows.slice();
+    usedSubs.forEach(function(sub) {
+      categoryRows = categoryRows.concat(data.subs[sub]);
+    });
     renderTopLevelCategory(navList, detailPane, category + " (" + total + ")", "rect", color, function(childrenDiv) {
       var checkboxes = [];
       var allBuckets = [];
       usedSubs.forEach(function(sub) {
         var rows = data.subs[sub].slice().sort(byCountDesc);
         var subTotal = rows.reduce(function(s, r) { return s + r.count; }, 0);
-        var result = renderGroup(childrenDiv, sub + " (" + subTotal + ")", "rect", color, rows, { startCollapsed: true });
+        var result = renderGroup(childrenDiv, sub + " (" + subTotal + ")", "rect", color, rows, {
+          startCollapsed: true,
+          regionalCountGroup: { label: sub, rows: rows },
+        });
         checkboxes.push(result.checkbox);
         allBuckets = allBuckets.concat(result.buckets);
       });
@@ -1807,7 +1952,7 @@ var Filters = {};
         allBuckets = allBuckets.concat(row.buckets);
       });
       return { buckets: allBuckets, checkboxes: checkboxes };
-    });
+    }, { regionalCountGroup: { label: category, rows: categoryRows } });
   }
 
   // The whole filter tree of placed buildables, grouped by the build-menu
@@ -1969,6 +2114,8 @@ var Filters = {};
   }
 
   Filters.build = function(payload) {
+    clearRegionalCountView();
+    regionalCountGroups = [];
     // Bottleneck markers belong to the save being replaced -- and clearing
     // them here (rather than letting clearBuckets silently drop them) is what
     // hands back the altitude window showing them widened. Runs before
@@ -2130,6 +2277,8 @@ var Filters = {};
   // Filters.build: empties the sidebar tree and every per-save lookup, drops
   // the buckets, and hides the footer's save-details chrome.
   Filters.clear = function() {
+    clearRegionalCountView();
+    regionalCountGroups = [];
     if (window.Bottleneck) {
       Bottleneck.clear(); // See Filters.build -- also hands back a widened altitude window.
     }

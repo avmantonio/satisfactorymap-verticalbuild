@@ -27,6 +27,106 @@ def observe_draws(page):
     })()""")
 
 
+def sidebar_count_snapshot(page):
+    return page.evaluate("""() => ({
+      rows: Filters.getBuildingSearchEntries().map((row) => ({
+        category: row.category,
+        subcategory: row.subcategory || '',
+        label: row.label,
+        count: row.countElement && row.countElement.textContent,
+      })),
+      groups: Array.from(document.querySelectorAll(
+        '#categoryNavColumn .categoryNavRow .groupLabel, '
+        + '#categoryDetailPane .categoryDetailGroup .filterGroup .groupLabel'
+      ), (label) => label.textContent),
+    })""")
+
+
+def audit_regional_sidebar_counts(page):
+    return page.evaluate("""() => {
+      const entries = Filters.getBuildingSearchEntries();
+      const occupants = RegionalViewer.visitOccupants();
+      const resolved = Filters.resolveRegionalVisibility(occupants);
+      const byType = new Map();
+      occupants.forEach((occupant) => {
+        const row = resolved[occupant.id];
+        if (row && row.typePath) byType.set(row.typePath, (byType.get(row.typePath) || 0) + 1);
+      });
+      const countTypes = (rows) => {
+        const paths = new Set();
+        rows.forEach((row) => (row.typePaths || []).forEach((path) => paths.add(path)));
+        let total = 0;
+        paths.forEach((path) => { total += byType.get(path) || 0; });
+        return total;
+      };
+      const rowMismatches = [];
+      const zeroRegionalRows = entries.filter((entry) => countTypes([entry]) === 0).length;
+      entries.forEach((entry) => {
+        const row = entry.checkbox && entry.checkbox.closest('.filterRow');
+        const count = row && row.querySelector('.count');
+        const expected = countTypes([entry]);
+        if (!count || Number(count.textContent) !== expected) {
+          rowMismatches.push({ label: entry.label, expected, actual: count && count.textContent });
+        }
+      });
+
+      const categories = new Map();
+      entries.forEach((entry) => {
+        if (!categories.has(entry.category)) categories.set(entry.category, []);
+        categories.get(entry.category).push(entry);
+      });
+      const navRows = Array.from(document.querySelectorAll('#categoryNavColumn .categoryNavRow'));
+      const detailGroups = Array.from(document.querySelectorAll('#categoryDetailPane .categoryDetailGroup'));
+      const categoryMismatches = [];
+      const subcategoryMismatches = [];
+      let changedCategoryTotals = 0;
+      let changedSubcategoryTotals = 0;
+      categories.forEach((rows, category) => {
+        const expected = countTypes(rows);
+        if (expected !== rows.reduce((sum, row) => sum + Number(row.count || 0), 0)) {
+          changedCategoryTotals++;
+        }
+        const navIndex = navRows.findIndex((nav) => {
+          const label = nav.querySelector('.groupLabel');
+          return label && label.textContent === category + ' (' + expected + ')';
+        });
+        if (navIndex < 0) {
+          categoryMismatches.push({ category, expected, actual: null });
+          return;
+        }
+        const subcategories = new Map();
+        rows.forEach((entry) => {
+          if (!entry.subcategory) return;
+          if (!subcategories.has(entry.subcategory)) subcategories.set(entry.subcategory, []);
+          subcategories.get(entry.subcategory).push(entry);
+        });
+        const labels = detailGroups[navIndex]
+          ? Array.from(detailGroups[navIndex].querySelectorAll('.filterGroup .groupTitle .groupLabel'))
+          : [];
+        subcategories.forEach((subRows, subcategory) => {
+          const subExpected = countTypes(subRows);
+          if (subExpected !== subRows.reduce((sum, row) => sum + Number(row.count || 0), 0)) {
+            changedSubcategoryTotals++;
+          }
+          const wanted = subcategory + ' (' + subExpected + ')';
+          if (!labels.some((label) => label.textContent === wanted)) {
+            subcategoryMismatches.push({ category, subcategory, expected: subExpected });
+          }
+        });
+      });
+      return {
+        rowMismatches,
+        categoryMismatches,
+        subcategoryMismatches,
+        scopedRows: entries.length,
+        changedRows: entries.filter((entry) => Number(entry.countElement.textContent) !== entry.count).length,
+        zeroRegionalRows,
+        changedCategoryTotals,
+        changedSubcategoryTotals,
+      };
+    }""")
+
+
 def run(page, check):
     page.set_default_timeout(30000)
     page.evaluate("""() => {
@@ -56,6 +156,7 @@ def run(page, check):
         check("exit releases regional resources", not any(resources.values()), resources)
         check("exit removes regional canvas", page.locator("canvas.regionalSceneCanvas").count() == 0)
         check("2D map is usable again", page.locator("#map").is_visible())
+        check("global class/category counters are restored", sidebar_count_snapshot(page) == global_filter_counts)
         check("2.5D panel restores its prior visibility",
               page.locator("#heightView").is_visible() == before["heightViewOpen"])
 
@@ -79,7 +180,19 @@ def run(page, check):
     page.locator("#regionalReopenBtn").click()
     page.locator("#heightView").wait_for(state="visible")
     before = snapshot()
+    global_filter_counts = sidebar_count_snapshot(page)
     first = enter()
+    regional_audit = audit_regional_sidebar_counts(page)
+    check("regional class, category and subcategory counters match the 3D region",
+          not regional_audit["rowMismatches"]
+          and not regional_audit["categoryMismatches"]
+          and not regional_audit["subcategoryMismatches"]
+          and regional_audit["changedRows"] > 0
+          and regional_audit["zeroRegionalRows"] > 0
+          and regional_audit["changedCategoryTotals"] > 0
+          and regional_audit["changedSubcategoryTotals"] > 0,
+          regional_audit)
+    regional_filter_counts = sidebar_count_snapshot(page)
     ids = sorted(row["id"] for row in first["occupants"])
     canvas = page.locator("#regionalViewerHost canvas")
     canvas.focus()
@@ -91,6 +204,9 @@ def run(page, check):
     page.wait_for_function("RegionalViewer.inspect().occupants.every(row => !row.drawn)")
     check("shared filters hide 3D objects without removing membership",
           sorted(page.evaluate("RegionalViewer.inspect().occupants.map(row => row.id)")) == ids)
+    check("regional counters do not follow visibility toggles",
+          sidebar_count_snapshot(page) == regional_filter_counts
+          and not audit_regional_sidebar_counts(page)["rowMismatches"])
     page.locator("#checkAllButton").click()
     page.wait_for_function("RegionalViewer.inspect().occupants.some(row => row.drawn)")
 
@@ -103,6 +219,9 @@ def run(page, check):
           section["outline"] != section_before
           and sorted(row["id"] for row in section["occupants"]) == ids
           and page.evaluate("HeightRegion.getCommitted()") == before["region"])
+    check("regional counters do not follow the visual Z slice",
+          sidebar_count_snapshot(page) == regional_filter_counts
+          and not audit_regional_sidebar_counts(page)["rowMismatches"])
     page.locator("#regionalResetBtn").click()
     reset = page.evaluate("RegionalViewer.inspect().camera")
     midpoint = [(lo + hi) / 2 for lo, hi in zip(section["outline"]["min"], section["outline"]["max"])]
@@ -154,3 +273,12 @@ def run(page, check):
     page.locator("#regionalBackBtn").click()
     idle()
     check("retry recovers a usable viewer and returns safely", snapshot() == before)
+
+    enter()
+    page.locator("#regionalViewerHost canvas").evaluate("""(canvas) => {
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    }""")
+    page.locator("#regionalViewerDialog").wait_for(state="visible")
+    idle()
+    check("active renderer failure restores global counters", sidebar_count_snapshot(page) == global_filter_counts)
+    page.evaluate("document.getElementById('regionalViewerDialog').close()")
