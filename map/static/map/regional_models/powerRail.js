@@ -18,7 +18,7 @@ export const powerRailForms = {
   },
   freightPlatform: {
     name:'Plataforma de carga ferroviaria',en:'Freight Platform',layer:'Logistics',
-    size:[34,16,20],dims:'34 × 16 × 20 m',
+    size:[16,34,20],dims:'16 × 34 × 20 m',
     summary:'Grúa pórtico, zona de vagón y almacenaje',
     features:'Grúa pórtico abierta, travesaños superiores, cabina de izado, carriles integrados y módulo lateral con conexiones de cinta. Variante para carga sólida, sin vagón ni fábrica conectada.',
     refs:[ref('Freight_Platform'),img('https://steamcommunity.com/sharedfiles/filedetails/?id=3371492248')],
@@ -134,12 +134,15 @@ function fuelGenerator(p) {
 }
 
 function freightPlatform(p) {
-  // The 34-m X axis follows the integrated rail; the 16-m Z axis crosses it.
+  // Registered with axes:'depth-width-height': the authored 34-m X axis
+  // lands across the track (actor Y); 16 m remains along actor X. Rail
+  // markings run along authored Z (actor X) on the front side; conveyor
+  // ports sit on the rear authored +X edge (actor +Y, belt-endpoint side).
   slab(p,'edge',0,.34,0,34,.68,16,.36);
-  for (const x of Array.from({length:17},(_,i)=>-15.68+i*1.96)) {
-    block(p,'rib',x,.79,-2.34,.32,.20,3.02);
+  for (let i = 0; i < 9; i++) {
+    block(p,'rib',-2.34,.79,-7.84+i*1.96,3.02,.20,.32);
   }
-  for (const z of [-3.18,-1.52]) block(p,'silver',0,1.03,z,32.96,.28,.18);
+  for (const x of [-3.18,-1.52]) block(p,'silver',x,1.03,0,.18,.28,15.6);
   for (const x of [-15.28,15.28]) for (const z of [-6.05,6.05]) {
     slab(p,'rib',x,1.21,z,2.28,1.05,2.22,.23);
     strut(p,'orange',[x,1.7,z],[x,17.07,z],.68,.76);
@@ -158,31 +161,38 @@ function freightPlatform(p) {
     block(p,'orange',x,17.55,0,1.07,1.14,12.55);
     block(p,'rib',x,18.22,0,.90,.20,12.3);
   }
-  // Storage chamber occupies just one side: the railway remains unobstructed.
-  slab(p,'steel',-2.7,3.17,4.72,21.20,4.78,4.10,.44);
-  slab(p,'orange',-2.7,5.70,4.72,21.52,.45,4.26,.35);
-  for (const x of [-11,-6.7,-2.4,1.9,6.2]) {
-    block(p,'rib',x,3.2,6.80,.27,4.10,.21);
-    block(p,'black',x+1.88,3.19,6.81,3.13,2.66,.08);
+  // Storage chamber occupies the rear side (authored +X = actor +Y); the
+  // railway side stays unobstructed. Its studded face looks toward the bay.
+  slab(p,'steel',6,3.17,0,21.20,4.78,12,.44);
+  slab(p,'orange',6,5.70,0,21.52,.45,12.26,.35);
+  for (const z of [-5,-3,-1,1,3,5]) {
+    block(p,'rib',-4.6,3.2,z,.21,4.10,.27);
+    block(p,'black',-4.68,3.19,z+1,.08,2.66,1.55);
   }
-  for (const x of [-9.7,3.3]) {
-    port(p,x,2.08,7,2.05,1.34,1);
-    port(p,x,4.2,7,2.05,1.35,1);
+  // Conveyor ports on the rear edge, facing authored +X (actor +Y).
+  for (const z of [-3,3]) for (const y of [2.08,4.2]) {
+    const tmp = [];
+    port(tmp,0,0,0,2.05,1.34,1);
+    for (const part of tmp) {
+      part.geometry.rotateY(Math.PI / 2);
+      part.geometry.translate(16.2,y,z);
+      p.push(part);
+    }
   }
-  // Traverse, tackle and lift carriage parked over the train bay.
-  block(p,'black',3,17.10,-.85,7.25,.77,8.85);
-  block(p,'orange',3,16.34,-.85,6.35,1.33,5.15);
+  // Traverse, tackle and lift carriage parked over the train bay (front).
+  block(p,'black',-3,17.10,-.85,7.25,.77,8.85);
+  block(p,'orange',-3,16.34,-.85,6.35,1.33,5.15);
   // Upper machinery case brings the platform to its official 20-m height.
-  block(p,'orange',3,18.92,-.85,5.9,1.86,4.1);
-  block(p,'steel',3,19.91,-.85,5.25,.18,3.58);
-  for (const z of [-3,1.30]) for (const x of [.65,5.35]) cylinder(p,'rib',x,15.63,z,.45,.52);
-  strut(p,'steel',[3,15.7,-1],[3,11.1,-1],.38);
-  block(p,'orange',3,10.81,-1,4.15,.71,2.35);
-  for (const x of [1.47,4.53]) strut(p,'silver',[x,10.48,-1],[x,9.06,-1],.16);
-  block(p,'edge',3,8.93,-1,5.05,.34,3);
-  slab(p,'rib',-2.7,6.13,6.38,21.3,.20,1.62,.15);
-  for (const x of [-13,-7.6,-2.2,3.2,8]) strut(p,'silver',[x,6.22,7.06],[x,8.25,7.06],.16);
-  block(p,'amber',-2.7,8.17,7.06,20.8,.16,.17);
+  block(p,'orange',-3,18.92,-.85,5.9,1.86,4.1);
+  block(p,'steel',-3,19.91,-.85,5.25,.18,3.58);
+  for (const z of [-3,1.30]) for (const x of [-5.35,-.65]) cylinder(p,'rib',x,15.63,z,.45,.52);
+  strut(p,'steel',[-3,15.7,-1],[-3,11.1,-1],.38);
+  block(p,'orange',-3,10.81,-1,4.15,.71,2.35);
+  for (const x of [-4.53,-1.47]) strut(p,'silver',[x,10.48,-1],[x,9.06,-1],.16);
+  block(p,'edge',-3,8.93,-1,5.05,.34,3);
+  slab(p,'rib',-5.2,6.13,0,1.62,.20,12.3,.15);
+  for (const z of [-5,-3,-1,1,3,5]) strut(p,'silver',[-5.2,6.22,z],[-5.2,8.25,z],.16);
+  block(p,'amber',-5.2,8.17,0,.17,.16,12);
   for (const x of [-13.8,13.8]) for (const z of [-6.3,6.3]) {
     block(p,'pale',x,16.2,z,.68,.55,.21);
   }

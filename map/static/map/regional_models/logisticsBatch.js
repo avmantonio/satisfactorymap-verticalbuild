@@ -72,45 +72,55 @@ function clippedFloorRim(p,key,y,h,outer,inner,cut,innerCut) {
   geometry.rotateX(-Math.PI/2).translate(0,y-h/2,0);p.push({key,geometry});
 }
 
-function conveyorLiftFloorHole(p) {
-  // The visible 0.6 m rim is a continuous chamfered sleeve, not two grids.
-  clippedFloorRim(p,'steel',.07,.14,2,1.58,.25,.13);
-  clippedFloorRim(p,'black',.325,.37,1.88,1.58,.20,.13);
-  clippedFloorRim(p,'silver',.555,.09,1.90,1.58,.22,.13);
-  for(const sign of [-1,1]){
-    block(p,'black',0,.285,sign*.945,1.42,.16,.015);
-    for(let i=0;i<10;i++){
-      const g=new T.BoxGeometry(.055,.14,.012).rotateZ(-.50).translate(-.63+i*.14,.285,sign*.956);
-      p.push({key:'hazardYellow',geometry:g});
+function conveyorLiftFloorHole(p, heightM = 1) {
+  // Centered on actor origin (foundation mid-plane). Both 0.30 m collars sit
+  // completely proud of ±H/2; total height = H + 2 * 0.30 m.
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 1;
+  const face = H / 2, protrude = .30, half = face + protrude;
+  clippedFloorRim(p, 'black', 0, H + .48, 1.88, 1.58, .20, .13);
+  for (const sign of [-1, 1]) {
+    clippedFloorRim(p, 'steel', sign * (face + .05), .10, 2, 1.58, .25, .13);
+    clippedFloorRim(p, 'silver', sign * (half - .03), .06, 1.90, 1.58, .22, .13);
+    const bandY = sign * (face + .17);
+    for (const zSign of [-1, 1]) {
+      block(p, 'black', 0, bandY, zSign * .945, 1.42, .12, .015);
+      for (let i = 0; i < 10; i++) {
+        const g = new T.BoxGeometry(.055, .10, .012).rotateZ(-.50).translate(-.63 + i * .14, bandY, zSign * .956);
+        p.push({ key: 'hazardYellow', geometry: g });
+      }
+      for (const x of [-.72, .72]) cylinder(p, 'silver', x, sign * (face + .11), zSign * .94, .035, .035);
     }
-    for(const x of [-.72,.72])cylinder(p,'silver',x,.155,sign*.94,.035,.035);
   }
 }
 
-function hypertubeFloorHole(p) {
-  // Rounded upper and lower crowns flank a dark, genuinely open bore.
-  const sleeve=(key,points)=>p.push({key,geometry:new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),32)});
-  sleeve('orange',[[.63,.08],[.96,.08],[.96,.52],[.63,.52],[.63,.08]]);
-  sleeve('black',[[.61,.09],[.65,.09],[.65,.51],[.61,.51],[.61,.09]]);
+function hypertubeFloorHole(p, heightM = 1) {
+  // Centered on actor origin (foundation mid-plane). Both 0.30 m crowns sit
+  // completely proud of ±H/2; total height = H + 2 * 0.30 m.
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 1;
+  const face = H / 2, protrude = .30, half = face + protrude;
+  const sleeve = (key, points) => p.push({ key, geometry: new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), 32) });
+  sleeve('orange', [[.63, -half + .08], [.96, -half + .08], [.96, half - .08], [.63, half - .08], [.63, -half + .08]]);
+  sleeve('black', [[.61, -half + .09], [.65, -half + .09], [.65, half - .09], [.61, half - .09], [.61, -half + .09]]);
   // Both crowns have the same rounded section, reflected about mid-height.
-  const crown=[[.64,0],[.94,0],[.985,.035],[1,.075],[.985,.115],[.94,.14],[.68,.14],[.64,.10],[.64,0]];
-  sleeve('silver',crown);
-  sleeve('silver',crown.map(([r,y])=>[r,.60-y]).reverse());
-  for(const sign of [-1,1]){
-    const y=sign===1?.535:.065;
-    for(let i=0;i<36;i++){
-      const a=i*Math.PI/18;
-      pipe(p,'rib',[Math.cos(a)*.661,y-.03,Math.sin(a)*.661],
-        [Math.cos(a)*.661,y+.03,Math.sin(a)*.661],.012,6);
+  const crown = [[.64, 0], [.94, 0], [.985, .035], [1, .075], [.985, .115], [.94, .14], [.68, .14], [.64, .10], [.64, 0]];
+  sleeve('silver', crown.map(([r, y]) => [r, -half + y]));
+  sleeve('silver', crown.map(([r, y]) => [r, half - y]).reverse());
+  for (const sign of [-1, 1]) {
+    const y = sign * (half - .065);
+    for (let i = 0; i < 36; i++) {
+      const a = i * Math.PI / 18;
+      pipe(p, 'rib', [Math.cos(a) * .661, y - .03, Math.sin(a) * .661],
+        [Math.cos(a) * .661, y + .03, Math.sin(a) * .661], .012, 6);
     }
-    for(const x of [-.90,.90]){
-      block(p,'steel',x,y,0,.16,.07,.24);
-      block(p,'signalGreen',x,y+sign*.035,0,.14,.025,.17);
+    for (const x of [-.90, .90]) {
+      block(p, 'steel', x, y, 0, .16, .07, .24);
+      block(p, 'signalGreen', x, y + sign * .035, 0, .14, .025, .17);
     }
-  }
-  for(const sign of [-1,1]){
-    block(p,'black',0,.30,sign*.95,.62,.29,.025);
-    for(const x of [-.20,0,.20])pipe(p,'silver',[x,.16,sign*.972],[x,.44,sign*.972],.025,8);
+    const plateY = sign * (face + .11);
+    for (const zSign of [-1, 1]) {
+      block(p, 'black', 0, plateY, zSign * .95, .62, .14, .025);
+      for (const x of [-.20, 0, .20]) pipe(p, 'silver', [x, plateY - .06, zSign * .972], [x, plateY + .06, zSign * .972], .025, 8);
+    }
   }
 }
 
@@ -140,17 +150,23 @@ function hypertubeWallSupport(p) {
   for(const y of [.87,1.13])block(p,'silver',-1.49,y,.08,.02,.075,.075);
 }
 
-function hypertubeSupport(p) {
-  // The reference has a small metal foot and an upright BELOW the tube collar.
+function hypertubeSupport(p, heightM = 2) {
+  // Saved mHeight reaches the tube centre (ring centre). The authored
+  // reference is H=2 (total 3 m): dz shifts the collar, struts and ring
+  // together and stretches the column pipe between foot and ring.
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 2;
+  const dz = H - 2;
   slab(p,'steel',0,.065,0,.56,.13,1,.065);
   for(const z of [-.41,.41])block(p,'rib',0,.09,z,.34,.18,.16);
   cylinder(p,'rib',0,.24,0,.21,.34);
-  pipe(p,'steel',[0,.38,0],[0,.94,0],.125,12);
-  cylinder(p,'orange',0,.98,0,.20,.12);
-  for(const x of [-.28,.28])strut(p,'rib',[0,.87,0],[x,1.10,0],.08);
-  ring(p,'orange',0,2,0,.85,.15);
-  ring(p,'silver',0,2,.04,.69,.06);
-  for(const y of [1.12,2.88])block(p,'teal',0,y,.11,.15,.06,.10);
+  const pipeTop = Math.max(.45, .94 + dz);
+  pipe(p,'steel',[0,.38,0],[0,pipeTop,0],.125,12);
+  cylinder(p,'orange',0,pipeTop + .04,0,.20,.12);
+  const strutBase = Math.max(.45, .87 + dz);
+  for(const x of [-.28,.28])strut(p,'rib',[0,strutBase,0],[x,Math.max(strutBase + .05, 1.10 + dz),0],.08);
+  ring(p,'orange',0,H,0,.85,.15);
+  ring(p,'silver',0,H,.04,.69,.06);
+  for(const y of [H - .88, H + .88])block(p,'teal',0,y,.11,.15,.06,.10);
 }
 
 export const logisticsBatchForms={
@@ -192,8 +208,8 @@ logisticsBatchForms.conveyorLiftFloorHole.clearanceAxes=['height'];
 logisticsBatchForms.hypertubeFloorHole.clearanceAxes=['height'];
 
 export function makeConveyorWallMount(parts){ conveyorWallMount(parts); }
-export function makeConveyorLiftFloorHole(parts){ conveyorLiftFloorHole(parts); }
-export function makeHypertubeFloorHole(parts){ hypertubeFloorHole(parts); }
+export function makeConveyorLiftFloorHole(parts, heightM){ conveyorLiftFloorHole(parts, heightM); }
+export function makeHypertubeFloorHole(parts, heightM){ hypertubeFloorHole(parts, heightM); }
 export function makeHypertubeWallHole(parts){ hypertubeWallHole(parts); }
 export function makeHypertubeWallSupport(parts){ hypertubeWallSupport(parts); }
-export function makeHypertubeSupport(parts){ hypertubeSupport(parts); }
+export function makeHypertubeSupport(parts, heightM){ hypertubeSupport(parts, heightM); }

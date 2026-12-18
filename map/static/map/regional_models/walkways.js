@@ -1,106 +1,167 @@
-// Source: verticalbuild-visor-3d-v27/dist/architecture-forms.js
-// (walkway/catwalk). Renovado 2026-12-02 al catálogo v27 aprobado: rampa
-// con subida de 2 m y escalera moderna de 16 peldaños (alta 4 m), no el
-// tablero de 6 peldaños anterior. Recta/esquina/cruce ya coincidían.
+// Source: verticalbuild-visor-3d-v36/dist/architecture-forms.js
+// (walkway/catwalk) and forms.js (catwalkTexture). Migrated 2026-12-18:
+// all eleven types now use the v36 family construction — one
+// walkway(type, modern) builder with industrial plate decks or the
+// modern catwalkGrid surface — replacing the v27/v34 hybrid helpers.
 // Authored study, not an extracted game mesh.
-// Registered in registry.js; actor-local pivot/orientation still needs
-// visual review against a representative save (see README.md).
+// Actor-local orientation measured from save chains: straight travels
+// along actor X, T/corner exits toward -X, ramp and stairs ascend +X.
 import * as T from '../vendor/three.module.min.js';
 import { block, slab, strut } from './primitives.js';
 
-function floorGrating(p, modern) {
-  slab(p, 'edge', 0, .13, 0, 3.98, .26, 3.98, .12);
-  block(p, modern ? 'steel' : 'rib', 0, .28, 0, 3.84, .06, 3.84);
-  for (const z of [-1.6, -1.2, -.8, -.4, 0, .4, .8, 1.2, 1.6]) {
-    block(p, 'black', 0, .318, z, 3.70, .028, .06);
-  }
-  for (const x of [-1.92, 1.92]) block(p, 'silver', x, .30, 0, .09, .11, 3.95);
+const walkwayRise = { ramp: 2, stairs: 4 };
+const stairTreads = 16;
+
+// The same closed edges drive rail placement and leave all connection edges free.
+const protectedSides = {
+  straight: ['left', 'right'], corner: ['left', 'back'], cross: [],
+  tee: ['left'], ramp: ['left', 'right'], stairs: ['left', 'right'],
+};
+
+function gridSurface(p, x, y, z, width, depth) {
+  const g = new T.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(x, y, z);
+  // Keep the same grid pitch as the original crossing, even on narrow treads.
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width / 3.94, uv.getY(i) * depth / 3.94);
+  p.push({ key: 'catwalkGrid', texture: 'catwalk-grid', geometry: g });
 }
 
-function railSide(p, axis, side, modern) {
-  const key = modern ? 'orange' : 'silver';
-  const place = (s, y) => axis === 'x' ? [side * 1.88, y, s] : [s, y, side * 1.88];
-  const ends = [-1.72, -.61, .61, 1.72];
-  for (const s of ends) {
-    const [x, y, z] = place(s, 1.01);
-    block(p, 'rib', x, y, z, .12, 1.35, .12);
+function modernDeck(p) {
+  slab(p, 'edge', 0, .055, 0, 4, .11, 4, .04);
+  gridSurface(p, 0, .111, 0, 3.94, 3.94);
+}
+
+function industrialDeck(p, type) {
+  slab(p, 'edge', 0, .13, 0, 4, .26, 4, .12);
+  block(p, 'rib', 0, .261, 0, 3.84, .042, 3.84);
+  // Cut a continuous dark channel pattern into the arrangement of the
+  // metal plates, rather than laying blocking bars across the open edges.
+  const grid = [-1.92, -.15, .15, 1.92];
+  const channel = (x, z) => {
+    if (type === 'cross' || type === 'straight') return x === 1 || z === 1;
+    if (type === 'corner') return (x === 1 && z >= 1) || (z === 1 && x >= 1);
+    if (type === 'tee') return x === 1 || (z === 1 && x >= 1);
+    return x === 1;
+  };
+  for (let ix = 0; ix < 3; ix++) for (let iz = 0; iz < 3; iz++) {
+    const x = (grid[ix] + grid[ix + 1]) / 2, z = (grid[iz] + grid[iz + 1]) / 2;
+    const w = grid[ix + 1] - grid[ix], d = grid[iz + 1] - grid[iz];
+    const grooved = channel(ix, iz);
+    block(p, grooved ? 'black' : 'silver', x, .296, z, w - .005, .028, d - .005);
+    if (grooved && (w > .4 || d > .4)) {
+      const alongZ = d > w, n = 9;
+      for (let j = 0; j < n; j++) {
+        const t = (j + .5) / n - .5;
+        block(p, 'rib', x + (alongZ ? 0 : w * t), .309, z + (alongZ ? d * t : 0),
+          alongZ ? w - .02 : .027, .007, alongZ ? .027 : d - .02);
+      }
+    }
   }
-  strut(p, key, place(-1.79, 1.76), place(1.79, 1.76), .10);
-  strut(p, 'rib', place(-1.79, .79), place(1.79, .79), .07);
+}
+
+function railSection(p, side, modern, deckY, ownedPosts, postY = deckY) {
+  const place = (s, h, base = deckY) => {
+    const [x, z] = side === 'left' ? [-1.88, s] : side === 'right' ? [1.88, s] : [s, -1.88];
+    return [x, base(z) + h, z];
+  };
+  for (const s of [-1.88, -.63, .63, 1.88]) {
+    const [x, y, z] = place(s, .59, postY);
+    const post = x + ':' + z;
+    if (ownedPosts.has(post)) continue;
+    ownedPosts.add(post);
+    block(p, 'rib', x, y, z, .105, 1.18, .105);
+    block(p, modern ? 'orange' : 'steel', x, y - .54, z, .17, .11, .17);
+  }
+  const top = modern ? 'orange' : 'silver', middle = modern ? 'orange' : 'rib';
+  for (const [key, h, w] of [[top, 1.19, .09], [middle, .61, .065], [modern ? 'orange' : 'silver', .07, .09]])
+    strut(p, key, place(-1.88, h), place(1.88, h), w);
+}
+
+function slope(g, heightAt) {
+  const xyz = g.getAttribute('position');
+  for (let i = 0; i < xyz.count; i++) xyz.setY(i, xyz.getY(i) + heightAt(xyz.getZ(i)));
+  g.computeVertexNormals();
 }
 
 function walkway(p, type, modern) {
-  if (type === 'cross' && modern) {
-    // A crossing is a flat gridded deck, not four short guard posts. The
-    // catalogue's 1-m height is its placement envelope, not slab thickness.
-    slab(p, 'edge', 0, .115, 0, 4, .23, 4, .06);
-    block(p, 'steel', 0, .242, 0, 3.92, .028, 3.92);
-    for (let i = -9; i <= 9; i++) {
-      const v = i * .2;
-      block(p, 'rib', v, .26, 0, .018, .025, 3.82);
-      block(p, 'rib', 0, .263, v, 3.82, .025, .018);
-    }
-    for (const x of [-1.94, 1.94]) block(p, 'steel', x, .20, 0, .10, .16, 4);
-    for (const z of [-1.94, 1.94]) block(p, 'steel', 0, .20, z, 4, .16, .10);
-    return;
-  }
-  if (type === 'ramp' || type === 'stairs') {
-    const first = p.length;
-    const stairs = type === 'stairs', rise = stairs ? 4 : 2;
-    const low = .16, run = 3.80, angle = Math.atan2(rise, run);
-    const deckY = z => low + rise * (z + run / 2) / run;
-    const sloped = (key, x, offset, width, thickness) => {
-      const g = new T.BoxGeometry(width, thickness, Math.hypot(run, rise));
-      g.rotateX(-angle).translate(x, low + rise / 2 + offset, 0);
-      p.push({ key, geometry: g });
-    };
-    if (stairs) {
-      // The earlier six shallow treads misread the steep stair specimen.
-      // Sixteen regular treads approximate the current icon; this is not a
-      // claimed independent survey of the original mesh's hidden dimensions.
-      const count = 16, step = run / count;
-      for (let i = 0; i < count; i++) {
-        const z = -run / 2 + (i + .5) * step, y = low + rise * (i + 1) / count;
-        block(p, 'silver', 0, y, z, 3.62, .11, step + .018);
-        block(p, 'steel', 0, y - .095, z - step * .40, 3.62, .12, .055);
-      }
-    } else {
-      sloped('rib', 0, 0, 3.72, .13);
-      sloped('black', 0, .075, .28, .016);
-      for (const z of [-1.46, -.78, -.10, .58, 1.26])
-        block(p, 'silver', 0, deckY(z) + .065, z, 3.56, .018, .035);
+  const first = p.length;
+  const stairs = type === 'stairs', rise = walkwayRise[type] ?? 0;
+  const surface = modern ? .111 : .31;
+  const heightAt = z => rise * (z + 2) / 4;
+  const run = 4 / stairTreads;
+  const treadY = i => surface + rise * i / (stairTreads - 1);
+  const deckY = z => surface + heightAt(z);
+  const stairRailY = z => surface + rise * (z + 2 - run / 2) / (4 - run);
+  const stairPostY = z => treadY(Math.min(stairTreads - 1, Math.floor((z + 2) / run)));
+  if (stairs) {
+    for (let i = 0; i < stairTreads; i++) {
+      const z = -2 + (i + .5) * run, y = treadY(i);
+      block(p, 'edge', 0, y - .055, z, 3.72, .11, run);
+      gridSurface(p, 0, y + .001, z, 3.69, run - .012);
     }
     for (const x of [-1.88, 1.88]) {
-      sloped('steel', x, -.09, .20, .20);
-      for (const z of [-1.75, -.58, .58, 1.75]) {
-        const y = deckY(z);
-        block(p, 'steel', x, y + .59, z, .105, 1.18, .105);
-        block(p, 'rib', x, y + .10, z, .20, .18, .21);
-      }
-      for (const [offset, key, width] of [[1.19, stairs ? 'orange' : 'pale', .09], [.61, 'silver', .065]])
-        strut(p, key, [x, deckY(-1.80) + offset, -1.80], [x, deckY(1.80) + offset, 1.80], width);
+      block(p, 'steel', x, surface - .07, 0, .24, .18, 4);
+      slope(p.at(-1).geometry, heightAt);
     }
-    for (let i = first; i < p.length; i++) p[i].geometry.rotateY(Math.PI);
-    return;
+  } else {
+    if (modern) modernDeck(p);
+    else industrialDeck(p, type);
+    if (rise) for (let i = first; i < p.length; i++) slope(p[i].geometry, heightAt);
   }
-  floorGrating(p, modern);
-  if (type === 'straight') {
-    railSide(p, 'x', -1, modern);
-    railSide(p, 'x', 1, modern);
-  } else if (type === 'corner') {
-    railSide(p, 'x', -1, modern);
-    railSide(p, 'z', -1, modern);
-  } else if (type === 'cross') {
-    // A crossing is open on four sides: mark only the corner guards.
-    for (const x of [-1.82, 1.82]) for (const z of [-1.82, 1.82]) {
-      block(p, 'orange', x, .50, z, .16, .58, .16);
+  const ownedPosts = new Set();
+  for (const side of protectedSides[type])
+    railSection(p, side, modern, stairs ? stairRailY : deckY, ownedPosts, stairs ? stairPostY : deckY);
+  // Junction corners on the industrial reference are low mounting tabs,
+  // never standing posts. The modern crossing keeps its approved deck.
+  if ((type === 'cross' || type === 'tee') && !modern) {
+    for (const x of [-1.72, 1.72]) for (const z of [-1.72, 1.72]) {
+      block(p, 'steel', x, .305, z, .32, .025, .085);
+      block(p, 'steel', x, .305, z, .085, .025, .32);
     }
   }
+  // Actor-local yaw measured from save chains (see header). The v36
+  // catalogue rotates only risen pieces by PI; here straight, ramp and
+  // stairs turn PI/2 (travel/ascend along actor X) and corner/tee turn
+  // PI (exits toward actor -X/+Y); the crossing stays unrotated.
+  const yaw = type === 'cross' ? 0 : (type === 'straight' || rise) ? Math.PI / 2 : Math.PI;
+  if (yaw) for (let i = first; i < p.length; i++) p[i].geometry.rotateY(yaw);
 }
 
 export function makeWalkwayStraight(parts) { walkway(parts, 'straight', false); }
 export function makeWalkwayCorner(parts) { walkway(parts, 'corner', false); }
+export function makeWalkwayCrossing(parts) { walkway(parts, 'cross', false); }
+export function makeWalkwayT(parts) { walkway(parts, 'tee', false); }
 export function makeWalkwayRamp(parts) { walkway(parts, 'ramp', false); }
 export function makeCatwalkStraight(parts) { walkway(parts, 'straight', true); }
+export function makeCatwalkCorner(parts) { walkway(parts, 'corner', true); }
 export function makeCatwalkCrossing(parts) { walkway(parts, 'cross', true); }
+export function makeCatwalkT(parts) { walkway(parts, 'tee', true); }
+export function makeCatwalkRamp(parts) { walkway(parts, 'ramp', true); }
 export function makeCatwalkStairs(parts) { walkway(parts, 'stairs', true); }
+
+// v36 forms.js catwalkTexture: 64px tile, 16px cells — dark seams, bright
+// inner edge, mid base — over catalogue colour #c3c8c5. Regional textured
+// batches render with white colour, so tones below already include it.
+export function catwalkGridTexture(key, THREE) {
+  if (key !== 'catwalk-grid') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgb(118,122,120)';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const x = cx * 64, y = cy * 64;
+    ctx.fillStyle = 'rgb(162,166,164)';
+    ctx.fillRect(x + 8, y + 8, 4, 56);
+    ctx.fillRect(x + 8, y + 8, 56, 4);
+    ctx.fillStyle = 'rgb(57,59,58)';
+    ctx.fillRect(x, y, 8, 64);
+    ctx.fillRect(x, y, 64, 8);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(8, 8);
+  texture.anisotropy = 4;
+  return texture;
+}

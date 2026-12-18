@@ -15,25 +15,68 @@
 //   Heights/clearance say 4 m in Docs.json while display/token and the
 //   other finishes say 1/2 m: the 1/2 m token heights are used.
 import * as T from '../vendor/three.module.min.js';
-import { block } from './primitives.js';
 
-function quarterPipe(parts, type, height, key, footprint) {
-  if (type.endsWith('Extension')) return extension(parts, type, height, key, footprint);
+const QUARTER_FINISH = Object.freeze({
+  ficsit:           { finish: 'ficsit',   topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  metal:            { finish: 'metal',    topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  grip:             { finish: 'metal',    topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  concrete:         { finish: 'concrete', topKey: 'concrete', sideKey: 'edge',     sizedSide: false },
+  polished:         { finish: 'polished', topKey: 'silver',   sideKey: 'edge',     sizedSide: false },
+  concretepolished: { finish: 'polished', topKey: 'silver',   sideKey: 'edge',     sizedSide: false },
+  asphalt:          { finish: 'asphalt',  topKey: 'dark',     sideKey: 'concrete', sizedSide: false },
+});
+
+function resolveFinish(key, finishName) {
+  if (finishName && QUARTER_FINISH[finishName]) return QUARTER_FINISH[finishName];
+  if (key === 'dark') return QUARTER_FINISH.asphalt;
+  if (key === 'concrete') return QUARTER_FINISH.concrete;
+  if (key === 'silver' || key === 'teal') return QUARTER_FINISH.polished;
+  if (key === 'rib') return QUARTER_FINISH.metal;
+  return QUARTER_FINISH.ficsit;
+}
+
+function sideTextureFor(cfg, height) {
+  const sideFinish = cfg.finish === 'asphalt' ? 'concrete' : cfg.finish;
+  if (!cfg.sizedSide) return 'foundation-' + sideFinish + '-side';
+  const hBucket = height <= 1 ? 1 : height <= 2 ? 2 : 4;
+  return 'foundation-' + sideFinish + '-side-' + hBucket + 'm';
+}
+
+function quarterPipe(parts, type, height, key, footprint, finishName) {
+  if (type.endsWith('Extension')) return extension(parts, type, height, key, footprint, finishName);
   const inverted = type.startsWith('inverted');
   const corner = type.toLowerCase().includes('inner') ? 'inner' :
     type.toLowerCase().includes('outer') ? 'outer' : 'straight';
-  buildQuarterPipe(parts, corner, inverted, height, key);
+  buildQuarterPipe(parts, corner, inverted, height, key, finishName);
 }
 
-export function makeQuarterStraight(parts, key) { quarterPipe(parts, 'straight', 4, key, 8); }
-export function makeQuarterInvertedStraight(parts, key) { quarterPipe(parts, 'invertedStraight', 4, key, 8); }
-export function makeQuarterInner(parts, key) { quarterPipe(parts, 'inner', 4, key, 8); }
-export function makeQuarterOuter(parts, key) { quarterPipe(parts, 'outer', 4, key, 8); }
-export function makeQuarterInnerInverted(parts, key) { quarterPipe(parts, 'invertedInner', 4, key, 8); }
-export function makeQuarterOuterInverted(parts, key) { quarterPipe(parts, 'invertedOuter', 4, key, 8); }
-export function makeQuarterExtensionInner(parts, heightM, key) { quarterPipe(parts, 'innerExtension', heightM, key, 8); }
-export function makeQuarterExtensionOuter(parts, heightM, key) { quarterPipe(parts, 'outerExtension', heightM, key, 4); }
-export function makeHalfFoundation(parts, heightM, key) { block(parts, key, 0, heightM / 2, 0, 8, heightM, 4); }
+export function makeQuarterStraight(parts, key, finishName) { quarterPipe(parts, 'straight', 4, key, 8, finishName); }
+export function makeQuarterInvertedStraight(parts, key, finishName) { quarterPipe(parts, 'invertedStraight', 4, key, 8, finishName); }
+export function makeQuarterInner(parts, key, finishName) { quarterPipe(parts, 'inner', 4, key, 8, finishName); }
+export function makeQuarterOuter(parts, key, finishName) { quarterPipe(parts, 'outer', 4, key, 8, finishName); }
+export function makeQuarterInnerInverted(parts, key, finishName) { quarterPipe(parts, 'invertedInner', 4, key, 8, finishName); }
+export function makeQuarterOuterInverted(parts, key, finishName) { quarterPipe(parts, 'invertedOuter', 4, key, 8, finishName); }
+export function makeQuarterExtensionInner(parts, heightM, key, finishName) { quarterPipe(parts, 'innerExtension', heightM, key, 8, finishName); }
+export function makeQuarterExtensionOuter(parts, heightM, key, finishName) { quarterPipe(parts, 'outerExtension', heightM, key, 4, finishName); }
+
+export function makeHalfFoundation(parts, heightM, key, finishName) {
+  const cfg = resolveFinish(key, finishName);
+  const h = heightM;
+  const x0 = -4, x1 = 4, z0 = -2, z1 = 2;
+  const topMesh = surfaceMesh();
+  const sideMesh = surfaceMesh();
+  const unitUv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  // Top (+Y) and Bottom (-Y)
+  topMesh.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], unitUv);
+  topMesh.quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [0, -1, 0], unitUv);
+  // 4 vertical sides
+  sideMesh.quad([x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], unitUv);
+  sideMesh.quad([x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], unitUv);
+  sideMesh.quad([x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], unitUv);
+  sideMesh.quad([x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], unitUv);
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, h), geometry: sideMesh.geometry() });
+}
 
 // Empirical shape study: current 1.2.5 build-menu renders show a flat rear
 // landing on the straight quarter pipe, a circular corner bowl on the inner
@@ -41,16 +84,19 @@ export function makeHalfFoundation(parts, heightM, key) { block(parts, key, 0, h
 // extrusions of those plan contours, not scaled versions of the vertical curve.
 // The 8 m footprint/4 m height are documented; the 4 m landing/curve split and
 // small 0.12 m lip are visual approximations, kept identical for every finish.
-const CURVE_STEPS = 24;
+const CURVE_STEPS = 8;
 const LIP = .12;
 
-function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4, key = 'steel') {
-  const mesh = surfaceMesh();
+function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4, key = 'steel', finishName) {
+  const cfg = resolveFinish(key, finishName);
+  const topMesh = surfaceMesh();
+  const sideMesh = surfaceMesh();
   const top = (p) => [p[0], inverted ? height : normalHeight(p[0], p[1], kind, height), p[1]];
   const bottom = (p) => [p[0], inverted ? height - normalHeight(p[0], p[1], kind, height) : 0, p[1]];
+  const planUv = (p) => [(p[0] + 4) / 8, (p[1] + 4) / 8];
   const addCell = (a, b, c, d) => {
-    mesh.quad(top(a), top(b), top(c), top(d), [0, 1, 0]);
-    mesh.quad(bottom(a), bottom(d), bottom(c), bottom(b), [0, -1, 0]);
+    topMesh.quad(top(a), top(b), top(c), top(d), [0, 1, 0], [planUv(a), planUv(b), planUv(c), planUv(d)]);
+    topMesh.quad(bottom(a), bottom(d), bottom(c), bottom(b), [0, -1, 0], [planUv(a), planUv(d), planUv(c), planUv(b)]);
   };
   if (kind === 'outer') {
     // Radial strips have a real circular outside contour. Radius 0..4 is the
@@ -61,29 +107,31 @@ function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4
     for (let i = 0; i < radial.length - 1; i++) for (let j = 0; j < CURVE_STEPS; j++) {
       const a = j * Math.PI / (2 * CURVE_STEPS), b = (j + 1) * Math.PI / (2 * CURVE_STEPS);
       const cell = [point(radial[i], a), point(radial[i + 1], a), point(radial[i + 1], b), point(radial[i], b)];
-      if (inverted) mesh.quad(...cell.map(bottom), [0, -1, 0]);
-      else mesh.quad(...cell.map(top), [0, 1, 0]);
+      const uvs = cell.map(planUv);
+      if (inverted) topMesh.quad(...cell.map(bottom), [0, -1, 0], uvs);
+      else topMesh.quad(...cell.map(top), [0, 1, 0], uvs);
     }
-    if (inverted) mesh.cap(outerOutline(), top, [0, 1, 0]);
-    else mesh.cap(outerOutline(), bottom, [0, -1, 0]);
+    if (inverted) topMesh.cap(outerOutline(), top, [0, 1, 0], planUv);
+    else topMesh.cap(outerOutline(), bottom, [0, -1, 0], planUv);
     const outline = radial.map(r => point(r, 0));
     for (let j = 1; j <= CURVE_STEPS; j++) outline.push(point(8, j * Math.PI / (2 * CURVE_STEPS)));
     for (let i = radial.length - 2; i > 0; i--) outline.push(point(radial[i], Math.PI / 2));
-    closeBoundary(mesh, outline, top, bottom);
+    closeBoundary(sideMesh, outline, top, bottom, height);
   } else if (kind === 'inner') {
     // Flat rear landing and concave corner bowl share the same sampled arc.
     const landing = innerOutline();
-    mesh.cap(inverted ? square() : landing, top, [0, 1, 0]);
-    if (!inverted) mesh.cap(square(), bottom, [0, -1, 0]);
-    else mesh.cap(landing, bottom, [0, -1, 0]);
+    topMesh.cap(inverted ? square() : landing, top, [0, 1, 0], planUv);
+    if (!inverted) topMesh.cap(square(), bottom, [0, -1, 0], planUv);
+    else topMesh.cap(landing, bottom, [0, -1, 0], planUv);
     const radial = [];
     for (let i = 0; i <= CURVE_STEPS; i++) radial.push(4 * Math.sin(i * Math.PI / (2 * CURVE_STEPS)));
     const point = (r, t) => [4 - r * Math.cos(t), 4 - r * Math.sin(t)];
     for (let i = 0; i < radial.length - 1; i++) for (let j = 0; j < CURVE_STEPS; j++) {
       const a = j * Math.PI / (2 * CURVE_STEPS), b = (j + 1) * Math.PI / (2 * CURVE_STEPS);
       const q = [point(radial[i], a), point(radial[i + 1], a), point(radial[i + 1], b), point(radial[i], b)];
-      if (!inverted) mesh.quad(...q.map(top), [0, 1, 0]);
-      if (inverted) mesh.quad(...q.map(bottom), [0, -1, 0]);
+      const uvs = q.map(planUv);
+      if (!inverted) topMesh.quad(...q.map(top), [0, 1, 0], uvs);
+      if (inverted) topMesh.quad(...q.map(bottom), [0, -1, 0], uvs);
     }
     const outline = [];
     // Include the bowl's radial samples on the two external square edges so
@@ -92,7 +140,7 @@ function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4
     for (let i = 0; i <= CURVE_STEPS; i++) outline.push([4, 4 - radial[CURVE_STEPS - i]]);
     for (let i = 1; i <= CURVE_STEPS; i++) outline.push([4 - radial[i], 4]);
     outline.push([-4, 4]);
-    closeBoundary(mesh, outline, top, bottom);
+    closeBoundary(sideMesh, outline, top, bottom, height);
   } else {
     const z = [];
     z.push(-4, 0);
@@ -100,9 +148,10 @@ function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4
     for (let i = 1; i <= CURVE_STEPS; i++) z.push(4 - 4 * Math.cos(i * Math.PI / (2 * CURVE_STEPS)));
     for (let j = 0; j < z.length - 1; j++) addCell([-4, z[j]], [4, z[j]], [4, z[j + 1]], [-4, z[j + 1]]);
     const outline = [[-4, -4], [4, -4], ...z.slice(1).map(v => [4, v]), [-4, 4], ...z.slice(1, -1).reverse().map(v => [-4, v])];
-    closeBoundary(mesh, outline, top, bottom);
+    closeBoundary(sideMesh, outline, top, bottom, height);
   }
-  parts.push({ key, geometry: mesh.geometry() });
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideMesh.geometry() });
 }
 
 function normalHeight(x, z, kind, height) {
@@ -135,45 +184,70 @@ function outerOutline() {
   }
   return p;
 }
-function extension(parts, type, height, key, footprint) {
+function extension(parts, type, height, key, footprint, finishName) {
+  const cfg = resolveFinish(key, finishName);
   const base = type === 'innerExtension' ? innerOutline() : outerOutline();
   // Las clases reales distinguen la huella: interior 8x8, exterior 4x4
   // (Build_..._8xH_C frente a _4xH_C, verificadas en buildings.json).
   // El catálogo v27 dibuja ambos contornos en 8x8; la exterior se
   // escala a 4x4 sin cambiar su forma cerrada.
   const shrink = footprint === 4 ? .5 : 1;
+  const half = footprint / 2;
   const outline = base.map(([x, z]) => [x * shrink, z * shrink]);
-  const mesh = surfaceMesh(), top = p => [p[0], height, p[1]], bottom = p => [p[0], 0, p[1]];
-  mesh.cap(outline, top, [0, 1, 0]);
-  mesh.cap(outline, bottom, [0, -1, 0]);
-  closeBoundary(mesh, outline, top, bottom);
-  parts.push({ key, geometry: mesh.geometry() });
+  const topMesh = surfaceMesh(), sideMesh = surfaceMesh();
+  const top = p => [p[0], height, p[1]], bottom = p => [p[0], 0, p[1]];
+  const planUv = p => [(p[0] + half) / footprint, (p[1] + half) / footprint];
+  topMesh.cap(outline, top, [0, 1, 0], planUv);
+  topMesh.cap(outline, bottom, [0, -1, 0], planUv);
+  closeBoundary(sideMesh, outline, top, bottom, height);
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideMesh.geometry() });
 }
-function closeBoundary(mesh, outline, top, bottom) {
+function closeBoundary(mesh, outline, top, bottom, height) {
+  const vY = (p) => Math.max(0, Math.min(1, p[1] / height));
+  let s = 0;
   for (let i = 0; i < outline.length; i++) {
     const a = outline[i], b = outline[(i + 1) % outline.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const u0 = s / 8, u1 = (s + len) / 8;
+    s += len;
+    const ba = bottom(a), bb = bottom(b), tb = top(b), ta = top(a);
     // The outlines are counter-clockwise in the X/Z plane: this is their
     // exterior normal. Winding is corrected per face, including curved edges.
     const outward = [b[1] - a[1], 0, a[0] - b[0]];
-    mesh.quad(bottom(a), bottom(b), top(b), top(a), outward);
+    mesh.quad(ba, bb, tb, ta, outward, [[u0, vY(ba)], [u1, vY(bb)], [u1, vY(tb)], [u0, vY(ta)]]);
   }
 }
 function surfaceMesh() {
   const positions = [];
-  const triangle = (a, b, c, outward) => {
+  const uvs = [];
+  const triangle = (a, b, c, outward, ua, ub, uc) => {
     const ab = new T.Vector3(...b).sub(new T.Vector3(...a));
     const ac = new T.Vector3(...c).sub(new T.Vector3(...a));
     const normal = ab.cross(ac);
     if (normal.lengthSq() < 1e-15) return;
-    if (normal.dot(new T.Vector3(...outward)) < 0) [b, c] = [c, b];
+    if (normal.dot(new T.Vector3(...outward)) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; }
     positions.push(...a, ...b, ...c);
+    uvs.push(...ua, ...ub, ...uc);
   };
   return {
-    quad(a, b, c, d, outward) { triangle(a, b, c, outward); triangle(a, c, d, outward); },
-    cap(outline, point, outward) {
-      const polygon = outline.map(p => new T.Vector2(...p));
-      for (const [a, b, c] of T.ShapeUtils.triangulateShape(polygon, [])) triangle(point(outline[a]), point(outline[b]), point(outline[c]), outward);
+    quad(a, b, c, d, outward, [ua, ub, uc, ud]) {
+      triangle(a, b, c, outward, ua, ub, uc);
+      triangle(a, c, d, outward, ua, uc, ud);
     },
-    geometry() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(positions, 3)); g.computeVertexNormals(); return g; },
+    cap(outline, point, outward, uvOf) {
+      const polygon = outline.map(p => new T.Vector2(...p));
+      for (const [a, b, c] of T.ShapeUtils.triangulateShape(polygon, [])) {
+        triangle(point(outline[a]), point(outline[b]), point(outline[c]), outward,
+          uvOf(outline[a]), uvOf(outline[b]), uvOf(outline[c]));
+      }
+    },
+    geometry() {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+      g.computeVertexNormals();
+      return g;
+    },
   };
 }

@@ -1,23 +1,49 @@
 // Source: verticalbuild-visor-3d-v27/dist/ramp-forms.js (buildRamp/buildStair).
-// Renovado 2026-12-02 al catálogo v27 aprobado SOLO para las formas en
-// la lista: esquina Up invertida (triángulo de 3 vértices, no malla 8x8)
-// y escalera de cimiento (steps = height*2, girada). Las demás rampas
-// (recta/doble/esquinas Down, recta invertida) ya coincidían con v27
-// y se mantienen; rampDiagonal provisional excluida.
 // Authored studies, not extracted game meshes. Registered in registry.js.
 // The 8x8 footprint is shared by the foundation families. Heights are
-// actor-local metres from buildings.json display/clearance, not the
-// pack catalogue heights blindly. The finish key recolours the same wedge;
-// no texture maps or decorative ribs.
+// actor-local metres from buildings.json display/clearance. Surface identity
+// reuses the procedural foundation CanvasTextures (top/bottom + sides) via UVs.
 import * as T from '../vendor/three.module.min.js';
-import { block } from './primitives.js';
 
 const W = 8;
 
-function buildRamp(parts, type, height, key) {
-  if (type === 'invertedCornerUp') return buildUpCorner(parts, height, true, key);
-  if (type === 'cornerUp') return buildUpCorner(parts, height, false, key);
-  const thickness = Math.min(.24, height * .10);
+const RAMP_FINISH = Object.freeze({
+  ficsit:    { finish: 'ficsit',   topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  metal:     { finish: 'metal',    topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  gripmetal: { finish: 'metal',    topKey: 'rib',      sideKey: 'steel',    sizedSide: true },
+  concrete:  { finish: 'concrete', topKey: 'concrete', sideKey: 'edge',     sizedSide: false },
+  polished:  { finish: 'polished', topKey: 'silver',   sideKey: 'edge',     sizedSide: false },
+  asphalt:   { finish: 'asphalt',  topKey: 'dark',     sideKey: 'concrete', sizedSide: false },
+});
+
+function resolveFinish(key, finishName) {
+  if (finishName && RAMP_FINISH[finishName]) return RAMP_FINISH[finishName];
+  if (key === 'dark') return RAMP_FINISH.asphalt;
+  if (key === 'concrete') return RAMP_FINISH.concrete;
+  if (key === 'silver') return RAMP_FINISH.polished;
+  if (key === 'rib') return RAMP_FINISH.metal;
+  return RAMP_FINISH.ficsit;
+}
+
+function sideTextureFor(cfg, height) {
+  const sideFinish = cfg.finish === 'asphalt' ? 'concrete' : cfg.finish;
+  if (!cfg.sizedSide) return 'foundation-' + sideFinish + '-side';
+  const hBucket = height <= 1 ? 1 : height <= 2 ? 2 : 4;
+  return 'foundation-' + sideFinish + '-side-' + hBucket + 'm';
+}
+
+function makeGeom(positions, uv) {
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function buildRamp(parts, type, height, key, finishName) {
+  if (type === 'invertedCornerUp') return buildUpCorner(parts, height, true, key, finishName);
+  if (type === 'cornerUp') return buildUpCorner(parts, height, false, key, finishName);
+  const cfg = resolveFinish(key, finishName);
   const numX = type.toLowerCase().includes('corner') ? 8 : 1;
   const numZ = type.toLowerCase().includes('quarter') ? 24 : Math.max(2, numX);
   const top = (u, v) => {
@@ -28,85 +54,107 @@ function buildRamp(parts, type, height, key) {
   };
   const elevation = (u, v) => {
     if (type === 'double') {
-      const y = (height - thickness) * v;
-      return { bottom: y, top: y + thickness };
+      const stem = height / 2;
+      const y = stem * v;
+      return { bottom: y, top: y + stem };
     }
     const slope = top(u, v);
     return type.startsWith('inverted') ? { bottom: slope, top: height } : { bottom: 0, top: slope };
   };
-  const positions = [];
-  const quad = (a, b, c, d) => { positions.push(...a, ...b, ...c, ...a, ...c, ...d); };
+
+  const tbPos = [], tbUv = [];
+  const sdPos = [], sdUv = [];
+  const pushQuad = (pos, uv, a, b, c, d, ua, ub, uc, ud) => {
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uv.push(...ua, ...ub, ...uc, ...ua, ...uc, ...ud);
+  };
   const coord = (i, j, part) => {
     const u = i / numX, v = j / numZ;
     return [-W / 2 + W * u, elevation(u, v)[part], -W / 2 + W * v];
   };
+  const vY = (p) => Math.max(0, Math.min(1, p[1] / height));
+
   for (let i = 0; i < numX; i++) for (let j = 0; j < numZ; j++) {
-    quad(coord(i, j, 'top'), coord(i, j + 1, 'top'), coord(i + 1, j + 1, 'top'), coord(i + 1, j, 'top'));
-    quad(coord(i, j, 'bottom'), coord(i + 1, j, 'bottom'), coord(i + 1, j + 1, 'bottom'), coord(i, j + 1, 'bottom'));
+    const u0 = i / numX, u1 = (i + 1) / numX, v0 = j / numZ, v1 = (j + 1) / numZ;
+    pushQuad(tbPos, tbUv,
+      coord(i, j, 'top'), coord(i, j + 1, 'top'), coord(i + 1, j + 1, 'top'), coord(i + 1, j, 'top'),
+      [u0, v0], [u0, v1], [u1, v1], [u1, v0]);
+    pushQuad(tbPos, tbUv,
+      coord(i, j, 'bottom'), coord(i + 1, j, 'bottom'), coord(i + 1, j + 1, 'bottom'), coord(i, j + 1, 'bottom'),
+      [u0, v0], [u1, v0], [u1, v1], [u0, v1]);
   }
   for (let i = 0; i < numX; i++) {
-    quad(coord(i, 0, 'bottom'), coord(i, 0, 'top'), coord(i + 1, 0, 'top'), coord(i + 1, 0, 'bottom'));
-    quad(coord(i + 1, numZ, 'bottom'), coord(i + 1, numZ, 'top'), coord(i, numZ, 'top'), coord(i, numZ, 'bottom'));
+    const u0 = i / numX, u1 = (i + 1) / numX;
+    const b0 = coord(i, 0, 'bottom'), t0 = coord(i, 0, 'top'), t1 = coord(i + 1, 0, 'top'), b1 = coord(i + 1, 0, 'bottom');
+    pushQuad(sdPos, sdUv, b0, t0, t1, b1, [u0, vY(b0)], [u0, vY(t0)], [u1, vY(t1)], [u1, vY(b1)]);
+    const nb0 = coord(i + 1, numZ, 'bottom'), nt0 = coord(i + 1, numZ, 'top'), nt1 = coord(i, numZ, 'top'), nb1 = coord(i, numZ, 'bottom');
+    pushQuad(sdPos, sdUv, nb0, nt0, nt1, nb1, [1 - u1, vY(nb0)], [1 - u1, vY(nt0)], [1 - u0, vY(nt1)], [1 - u0, vY(nb1)]);
   }
   for (let j = 0; j < numZ; j++) {
-    quad(coord(0, j + 1, 'bottom'), coord(0, j + 1, 'top'), coord(0, j, 'top'), coord(0, j, 'bottom'));
-    quad(coord(numX, j, 'bottom'), coord(numX, j, 'top'), coord(numX, j + 1, 'top'), coord(numX, j + 1, 'bottom'));
+    const v0 = j / numZ, v1 = (j + 1) / numZ;
+    const lb0 = coord(0, j + 1, 'bottom'), lt0 = coord(0, j + 1, 'top'), lt1 = coord(0, j, 'top'), lb1 = coord(0, j, 'bottom');
+    pushQuad(sdPos, sdUv, lb0, lt0, lt1, lb1, [1 - v1, vY(lb0)], [1 - v1, vY(lt0)], [1 - v0, vY(lt1)], [1 - v0, vY(lb1)]);
+    const rb0 = coord(numX, j, 'bottom'), rt0 = coord(numX, j, 'top'), rt1 = coord(numX, j + 1, 'top'), rb1 = coord(numX, j + 1, 'bottom');
+    pushQuad(sdPos, sdUv, rb0, rt0, rt1, rb1, [v0, vY(rb0)], [v0, vY(rt0)], [v1, vY(rt1)], [v1, vY(rb1)]);
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  parts.push({ key, geometry });
+
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: makeGeom(tbPos, tbUv) });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: makeGeom(sdPos, sdUv) });
 }
 
-// Current Up-corner icons have three plan vertices. Keep the high corner
-// at the rear (-X/-Z) so the low diagonal faces the catalogue camera, releasing
-// the unused half of the 8x8 module instead of filling it with a second plane.
-function buildUpCorner(parts, height, inverted, key) {
+function buildUpCorner(parts, height, inverted, key, finishName) {
+  const cfg = resolveFinish(key, finishName);
   const contour = [[-4, 4], [4, -4], [4, 4]];
   const lip = Math.min(.12, height * .12);
   const normalTop = ([x, z]) => lip + (height - lip) * (x + z) / 8;
   const upper = p => [p[0], inverted ? height : normalTop(p), p[1]];
   const lower = p => [p[0], inverted ? height - normalTop(p) : 0, p[1]];
-  const vertices = [];
-  const triangle = (a, b, c, direction) => {
+  const tbPos = [], tbUv = [];
+  const sdPos = [], sdUv = [];
+
+  const pushTri = (pos, uv, a, b, c, ua, ub, uc, direction) => {
     const n = new T.Vector3(...b).sub(new T.Vector3(...a))
       .cross(new T.Vector3(...c).sub(new T.Vector3(...a)));
     if (n.lengthSq() < 1e-15) return;
-    if (n.dot(new T.Vector3(...direction)) < 0) [b, c] = [c, b];
-    vertices.push(...a, ...b, ...c);
+    if (n.dot(new T.Vector3(...direction)) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; }
+    pos.push(...a, ...b, ...c);
+    uv.push(...ua, ...ub, ...uc);
   };
-  triangle(...contour.map(upper), [0, 1, 0]);
-  triangle(...contour.map(lower), [0, -1, 0]);
+  const planUv = (p) => [(p[0] + 4) / 8, (p[2] + 4) / 8];
+  const uPts = contour.map(upper), lPts = contour.map(lower);
+  pushTri(tbPos, tbUv, uPts[0], uPts[1], uPts[2], planUv(uPts[0]), planUv(uPts[1]), planUv(uPts[2]), [0, 1, 0]);
+  pushTri(tbPos, tbUv, lPts[0], lPts[1], lPts[2], planUv(lPts[0]), planUv(lPts[1]), planUv(lPts[2]), [0, -1, 0]);
+
   for (let i = 0; i < 3; i++) {
     const a = contour[i], b = contour[(i + 1) % 3], out = [b[1] - a[1], 0, a[0] - b[0]];
-    triangle(lower(a), lower(b), upper(b), out);
-    triangle(lower(a), upper(b), upper(a), out);
+    const la = lower(a), lb = lower(b), ub = upper(b), ua = upper(a);
+    pushTri(sdPos, sdUv, la, lb, ub, [0, la[1] / height], [1, lb[1] / height], [1, ub[1] / height], out);
+    pushTri(sdPos, sdUv, la, ub, ua, [0, la[1] / height], [1, ub[1] / height], [0, ua[1] / height], out);
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-  geometry.computeVertexNormals();
-  geometry.rotateY(Math.PI);
-  parts.push({ key, geometry });
+
+  const gTb = makeGeom(tbPos, tbUv); gTb.rotateY(Math.PI);
+  const gSd = makeGeom(sdPos, sdUv); gSd.rotateY(Math.PI);
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: gTb });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: gSd });
 }
 
-function buildStair(parts, height, key) {
+function buildStair(parts, height, key, finishName) {
+  const cfg = resolveFinish(key, finishName);
   const steps = height * 2;
   const run = W / steps;
   for (let i = 0; i < steps; i++) {
     const rise = height * (i + 1) / steps;
-    // Every step is full width and rises from ground: no fake separate blocks
-    // or floating treads are needed for this low-detail silhouette.
     const geometry = new T.BoxGeometry(W, rise, run)
       .translate(0, rise / 2, -W / 2 + (i + .5) * run).rotateY(Math.PI);
-    parts.push({ key, geometry });
+    parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry });
   }
 }
 
-export function makeRamp(parts, heightM, key) { buildRamp(parts, 'slope', heightM, key); }
-export function makeRampDouble(parts, heightM, key) { buildRamp(parts, 'double', heightM, key); }
-export function makeRampCornerDown(parts, heightM, key) { buildRamp(parts, 'cornerDown', heightM, key); }
-export function makeRampCornerUp(parts, heightM, key) { buildRamp(parts, 'cornerUp', heightM, key); }
-export function makeRampInverted(parts, heightM, key) { buildRamp(parts, 'inverted', heightM, key); }
-export function makeRampInvertedCornerDown(parts, heightM, key) { buildRamp(parts, 'invertedCornerDown', heightM, key); }
-export function makeRampInvertedCornerUp(parts, heightM, key) { buildRamp(parts, 'invertedCornerUp', heightM, key); }
-export function makeRampStair(parts, heightM, key) { buildStair(parts, heightM, key); }
+export function makeRamp(parts, heightM, key, finish) { buildRamp(parts, 'slope', heightM, key, finish); }
+export function makeRampDouble(parts, heightM, key, finish) { buildRamp(parts, 'double', heightM, key, finish); }
+export function makeRampCornerDown(parts, heightM, key, finish) { buildRamp(parts, 'cornerDown', heightM, key, finish); }
+export function makeRampCornerUp(parts, heightM, key, finish) { buildRamp(parts, 'cornerUp', heightM, key, finish); }
+export function makeRampInverted(parts, heightM, key, finish) { buildRamp(parts, 'inverted', heightM, key, finish); }
+export function makeRampInvertedCornerDown(parts, heightM, key, finish) { buildRamp(parts, 'invertedCornerDown', heightM, key, finish); }
+export function makeRampInvertedCornerUp(parts, heightM, key, finish) { buildRamp(parts, 'invertedCornerUp', heightM, key, finish); }
+export function makeRampStair(parts, heightM, key, finish) { buildStair(parts, heightM, key, finish); }

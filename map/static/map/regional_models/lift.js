@@ -1,52 +1,79 @@
-// Source: verticalbuild-catalogo-3d/forms.js.
-// Live scenes drive height and head yaw from saved mTopTransform only.
-// Catalogue example endpoints (y=1 / y=8.5) and the 90° upper head are
-// not used. Occupancy stays the classified volume or origin; this maker
-// never fills a reserve or invents a missing transform.
-import { block, slab, port, strut } from './primitives.js';
+// Authored Y-up metres. Only the shaft stretches; both head pivots stay on
+// the saved belt traces, even when the second end is below the actor.
+import { block, slab, strut } from './primitives.js';
 
-function actorToStudy(translationM) {
-  return [translationM[0], translationM[2], -translationM[1]];
-}
+// Casing, guide trim and chamfer progress from exposed iron to sealed Mk6.
+const tiers = [
+  { shell: 'steel', trim: 'orange', cut: .10 },
+  { shell: 'orange', trim: 'silver', cut: .14 },
+  { shell: 'steel', trim: 'amber', cut: .19 },
+  { shell: 'teal', trim: 'silver', cut: .23 },
+  { shell: 'silver', trim: 'orange', cut: .27 },
+  { shell: 'barrierWhite', trim: 'statusBlue', cut: .32 },
+];
 
-function yawAboutActorZ(q) {
-  const [qx, qy, qz, qw] = q;
-  return Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
-}
-
-function placeHead(parts, pos, yaw) {
+function placeHead(parts, pos, yaw, tier) {
+  const { shell, trim, cut } = tiers[tier - 1];
   const head = [];
-  slab(head, 'teal', 0, 0, 0, 1.89, 1.82, 1.89, 0.24);
-  block(head, 'steel', 0, 0, 1.03, 1.51, 1.28, 0.47);
-  port(head, 0, 0, 1.30, 1.20, 1.03, 1);
+  slab(head, shell, 0, 0, -.13, 2.04, 1.78, 1.72, cut);
+  // A recessed throat clears the 1.70 m belt including its raised edges.
+  block(head, 'black', 0, .10, .77, 1.80, 1.26, .12);
+  for (const side of [-1, 1]) {
+    block(head, 'steel', side * .965, .10, 1.02, .17, 1.20, .72);
+    block(head, 'silver', side * .965, .10, 1.39, .18, 1.20, .10);
+    if (tier >= 2) block(head, trim, side * 1.025, 0, -.16, .09, 1.22, .32);
+  }
+  block(head, 'rib', 0, -.60, 1.02, 2.10, .20, .84);
+  block(head, 'steel', 0, .79, 1.02, 2.10, .18, .84);
+  block(head, trim, 0, .79, 1.45, 1.48, .12, .05);
+  if (tier >= 3) slab(head, 'dark', 0, .92, 0, 1.94, .10, 1.80, cut);
+  if (tier >= 4) slab(head, shell, 0, 1.01, 0, 1.76, .10, 1.64, cut);
+  if (tier >= 5) slab(head, 'dark', 0, -.94, 0, 1.94, .12, 1.80, cut);
+  // Registry maps study +Z to actor -Y. Both ports face local +X, then
+  // only the remote port takes the saved relative yaw. Scene applies actor pose.
   for (const part of head) {
-    part.geometry.rotateY(yaw).translate(pos[0], pos[1], pos[2]);
+    part.geometry.rotateY(Math.PI / 2 + yaw).translate(...pos);
     parts.push(part);
   }
 }
 
-export function make(parts, top) {
-  if (!top || !Array.isArray(top.translationM) || top.translationM.length !== 3) {
-    return;
+function shaft(parts, to, tier, passthrough) {
+  const span = Math.hypot(...to);
+  const inset0 = passthrough[0] ? 0 : .8;
+  const inset1 = passthrough[1] ? 0 : .8;
+  if (span <= inset0 + inset1) return; // head housings already meet
+  const { shell, trim } = tiers[tier - 1];
+  const start = to.map(v => v * inset0 / span);
+  const end = to.map(v => v - v * inset1 / span);
+  function rail(key, x, z, w, d) {
+    strut(parts, key, [start[0] + x, start[1], start[2] + z],
+      [end[0] + x, end[1], end[2] + z], w, d);
   }
-  const translation = top.translationM;
-  if (!translation.every(Number.isFinite)) {
-    return;
-  }
-  const to = actorToStudy(translation);
-  const yaw = top.rotationPresent === true && Array.isArray(top.rotation) && top.rotation.length === 4
-    ? yawAboutActorZ(top.rotation)
-    : 0;
-  if (!Number.isFinite(yaw)) {
-    return;
-  }
-  const span = Math.hypot(to[0], to[1], to[2]);
-  if (span > 1e-6) {
-    strut(parts, 'steel', [0, 0, 0], to, 1.25, 0.78);
-    for (const x of [-0.62, 0.62]) {
-      strut(parts, 'silver', [x, 0, 0.09], [to[0] + x, to[1], to[2] + 0.09], 0.22, 0.29);
+  // Open track → paired guides → corner cage → side armour → split
+  // fairings → continuous casing. Constant cost regardless of lift height.
+  rail(tier === 6 ? shell : 'black', 0, 0, tier === 6 ? 1.52 : .64, tier === 6 ? 1.58 : 1.12);
+  for (const s of [-1, 1]) {
+    if (tier <= 2) rail('steel', 0, s * .64, .88, .20);
+    if (tier === 2) rail(trim, 0, s * .76, .38, .08);
+    if (tier >= 3 && tier <= 5) {
+      for (const t of [-1, 1]) rail(tier === 3 ? trim : 'steel', t * .49, s * .60, .36, .24);
+    }
+    if (tier === 4 || tier === 5) rail(shell, 0, s * .72, 1.18, .16);
+    if (tier === 5) {
+      for (const t of [-1, 1]) rail(shell, s * .66, t * .42, .20, .54);
+    }
+    if (tier === 6) {
+      rail('dark', s * .77, 0, .08, .44);
+      rail(trim, s * .82, 0, .04, .10);
     }
   }
-  placeHead(parts, [0, 0, 0], 0);
-  placeHead(parts, to, yaw);
+}
+
+export function make(parts, spec) {
+  if (!spec) return;
+  const { translationM: [x, y, z], yaw, tier, passthroughEnds = [false, false] } = spec;
+  const to = [x, z, -y];
+  shaft(parts, to, tier, passthroughEnds);
+  if (!passthroughEnds[0]) placeHead(parts, [0, 0, 0], 0, tier);
+  if (!passthroughEnds[1]) placeHead(parts, to, yaw, tier);
 }

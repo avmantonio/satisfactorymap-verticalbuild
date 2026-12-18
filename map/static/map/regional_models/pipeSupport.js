@@ -1,5 +1,5 @@
 ﻿import * as T from '../vendor/three.module.min.js';
-import {block, slab, cylinder, pipe, strut} from './primitives.js';
+import {block, slab, cylinder, pipe, strut, profile, rotated} from './primitives.js';
 import {pipelineHead} from './pipelineHead.js';
 
 const wiki=(page)=>({label:'Ficha y dimensiones oficiales',url:'https://satisfactory.wiki.gg/wiki/'+page});
@@ -48,9 +48,9 @@ export const pipeSupportForms={
   conveyorPole:model('Poste de cinta transportadora','Conveyor Pole','Logistics',[2,1,1],
     'Soporte corto regulable con cuna para cinta',
     'Se muestra la variante más baja, de 1 m. También existen alturas oficiales de 3, 5 y 7 m. Base de metal visible; el hormigón figura como material de construcción, no como pedestal externo.',conveyorPole,'Conveyor_Poles'),
-  conveyorStackablePole:model('Poste apilable de cinta','Stackable Conveyor Pole','Logistics',[2,1,3],
-    'Bastidor metálico abierto con escalas y travesaños superiores',
-    'Modelo inferior de 3 m con cuatro montantes, escalas laterales y dos apoyos en la cabeza. En el juego pueden apilarse secciones superiores de 2 m.',stackableConveyorPole,'Conveyor_Poles'),
+  conveyorStackablePole:model('Poste apilable de cinta','Stackable Conveyor Pole','Logistics',[.86,2.49,3.17],
+    'Pórtico transversal con escaleras laterales y doble travesaño',
+    'Malla de 0,86 × 2,49 × 3,17 m. La cinta sigue X a +3 m. Los montantes se estrechan para encajar con el siguiente módulo cada 2 m.',stackableConveyorPole,'Conveyor_Poles'),
 };
 
 function torus(p,key,x,y,z,r,t,axis='z') {
@@ -119,15 +119,14 @@ function valve(p) {
   strut(p,'black',[.997,1.12,.50],[.997,1.23,.56],.018);
 }
 
-/** Saved height in metres, no class-range clamp. Head diameter is min(2, H)
- * so the 2 m head never sits below the floor when H is below the authored
- * 2 m disk. poleTop is the shaft/head junction and is never negative. */
+/** Saved mHeight reaches the pipe axis. Only shrink the 2 m head when
+ * its lower half would extend through the floor. */
 export function pipelineSupportLayout(heightM) {
   const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 7;
-  const headD = Math.min(2, H);
-  const poleTop = H - headD;
+  const headD = Math.min(2, 2 * H);
+  const poleTop = H - headD / 2;
   const poleBottom = Math.min(.35, poleTop);
-  return { H, headD, poleTop, poleBottom, headY: H - headD / 2 };
+  return { H, headD, poleTop, poleBottom, headY: H };
 }
 
 function pipelineSupport(p, heightM = 7) {
@@ -174,8 +173,10 @@ function stackablePipeSupport(p) {
 }
 
 function wallPipeSupport(p) {
+  // v34 refresh (2026-12-11): steel arm block plus rib cap plate.
   pipelineHead(p,{center:[.5,1,0],depth:.935});
-  block(p,'rib',-1.00,1,0,.90,.16,.26);
+  block(p,'steel',-1.00,1,0,.90,.21,.29);
+  block(p,'rib',-1.04,1.09,0,.79,.045,.30);
   block(p,'steel',-1.45,1,0,.10,.46,.35);
   block(p,'steel',-.57,1,0,.22,.22,.30);
   for(const y of [.87,1.13])block(p,'silver',-1.49,y,.08,.02,.075,.075);
@@ -185,8 +186,11 @@ function wallPipeHole(p) {
   pipelineHead(p,{center:[0,1,0],depth:1});
 }
 
-function floorPipeHole(p) {
-  pipelineHead(p,{center:[0,.5,0],axis:'y',depth:1});
+function floorPipeHole(p, heightM = 1) {
+  // Centered on actor origin (foundation mid-plane). Both 0.25 m flanges sit
+  // completely proud of ±H/2; total height = H + 2 * 0.25 m.
+  const H = Number.isFinite(heightM) && heightM > 0 ? heightM : 1;
+  pipelineHead(p,{center:[0,0,0],axis:'y',depth:H + .50});
 }
 
 /** Saved height in metres, no 1–7 clamp. H < 1 m is a stub in [0, H]. */
@@ -230,32 +234,42 @@ function conveyorPole(p, heightM = 1) {
   }
 }
 
-function stackableConveyorPole(p) {
-  // Ground frame has no separate concrete plinth. Two side ladders and the
-  // twin top beams identify the stackable support in an isolated view.
-  for(const x of [-.86,.86]) for(const z of [-.39,.39]) {
-    block(p,'steel',x,1.48,z,.15,2.93,.14);
-    slab(p,'rib',x,.075,z,.23,.15,.20,.035);
+function stackableConveyorPole(p, depth = .182) {
+  // LOD0 is Y-up: X follows the belt, study Z spans the opening.
+  // Extrude each bent upright along X. The neck fits inside the next
+  // ladder, whose feet start at 2 - .095 m above this actor.
+  const leg = [[1.09,-.095],[1.217,-.095],[1.217,1.89],[1.08,2.17],
+    [1.08,2.8],[1.01,2.8],[1.01,2.13],[1.09,1.89]];
+  for(const side of [-1,1]) {
+    rotated(p,side*Math.PI/2,rails => {
+      for(const x of [-.355,.355]) profile(rails,'steel',leg,x+.029,x-.029);
+    });
+    for(const x of [-.355,.355]) block(p,'rib',x,1.87,side*1.16,.10,.22,.17);
+    block(p,'rib',0,.95,side*1.087,.54,1.80,.04);
+    for(const h of [.22,.70,1.18,1.66]) block(p,'silver',0,h,side*1.15,.70,.07,.10);
+    block(p,'steel',0,2.84,side*1.09,.858,.14,.16);
+    block(p,'steel',0,2.75,side*1.09,.56,.10,.15);
+    const handle = side*1.09;
+    profile(p,'silver',[[-.32,2.90],[-.26,3.072],[.26,3.072],[.32,2.90],
+      [.265,2.90],[.22,3.02],[-.22,3.02],[-.265,2.90]],handle+.03,handle-.03);
   }
-  for(const y of [2.74]) {
-    block(p,'rib',0,y,-.42,1.96,.11,.13);
-    block(p,'rib',0,y,.42,1.96,.11,.13);
-  }
-  for(const x of [-.85,.85]) for(let i=0;i<9;i++) {
-    block(p,'silver',x,.36+i*.265,0,.06,.065,.78);
-  }
-  for(const z of [-.33,.33]) block(p,'steel',0,2.92,z,1.96,.16,.30);
-  for(const x of [-.78,.78]) block(p,'rib',x,2.89,0,.24,.22,.96);
+  // The bed stays at +3 m. Seat the crossbars under the deeper of the
+  // two adjoining skirts when a tier changes at this pole.
+  for(const x of [-.19,.19]) block(p,'silver',x,3-depth-.035,0,.09,.07,2.10);
 }
 
 pipeSupportForms.pipelineStackableSupport.originOffsetM=.095;
 pipeSupportForms.pipelineStackableSupport.stackSpacingM=2;
 pipeSupportForms.pipelineStackableSupport.componentDimensions={frame:[2.48,.86,3.17],head:[2,.94,2.14],overlap:.46};
+pipeSupportForms.conveyorStackablePole.originOffsetM=.095;
+pipeSupportForms.conveyorStackablePole.stackSpacingM=2;
+pipeSupportForms.conveyorStackablePole.componentDimensions={mesh:[.86,2.49,3.17]};
 
 export function makePipelineValve(parts){ valve(parts); }
 export function makePipelineWallHole(parts){ wallPipeHole(parts); }
-export function makePipelineFloorHole(parts){ floorPipeHole(parts); }
+export function makePipelineFloorHole(parts, heightM){ floorPipeHole(parts, heightM); }
 export function makePipelineStackableSupport(parts){ stackablePipeSupport(parts); }
-export function makeConveyorStackablePole(parts){ stackableConveyorPole(parts); }
+export function makeConveyorStackablePole(parts, depth){ stackableConveyorPole(parts, depth); }
 export function makePipelineSupport(parts, heightM){ pipelineSupport(parts, heightM); }
 export function makeConveyorPole(parts, heightM){ conveyorPole(parts, heightM); }
+export function makePipelineWallSupport(parts) { wallPipeSupport(parts); }

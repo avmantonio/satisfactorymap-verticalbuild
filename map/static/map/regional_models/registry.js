@@ -22,6 +22,8 @@ import { make as window } from './window.js';
 import {
   makeWalkwayStraight, makeWalkwayCorner, makeWalkwayRamp,
   makeCatwalkStraight, makeCatwalkCrossing, makeCatwalkStairs,
+  makeWalkwayCrossing, makeWalkwayT,
+  makeCatwalkCorner, makeCatwalkT, makeCatwalkRamp,
 } from './walkways.js';
 import {
   makeRoofFlat, makeRoof1, makeRoof2, makeRoof4,
@@ -84,12 +86,62 @@ import {
 import {
   makePipelineValve, makePipelineWallHole, makePipelineFloorHole,
   makePipelineStackableSupport, makeConveyorStackablePole,
-  makePipelineSupport, makeConveyorPole,
+  makePipelineSupport, makeConveyorPole, makePipelineWallSupport,
 } from './pipeSupport.js';
 import { make as makeLift } from './lift.js';
 import { make as makeLadder, primitiveCount as ladderPrimitiveCount } from './ladder.js';
 import { makeGeothermalGenerator, makeCoalGenerator } from './newPower.js';
 import { makeFuelGenerator, makeFreightPlatform } from './powerRail.js';
+import {
+  makeSignSmall, makeSignSmallWide, makeSignSmallVeryWide,
+  makeSignSquareTiny, makeSignSquareSmall, makeSignSquare,
+  makeSignMedium, makeSignPortrait, makeSignLarge, makeSignHuge,
+  makeSignPoleSmall, makeSignPoleMedium, makeSignPolePortrait,
+  makeSignPoleLarge, makeSignPoleHuge,
+  makeCeilingLight, makeStreetLight, makeFloodlightWall,
+  makeFloodlightPole, makeLightsControlPanel, makePowerStorageMk1,
+  makePowerPoleWall, makePowerPoleWallDouble,
+  makePowerPoleWallMk2, makePowerPoleWallDoubleMk2,
+  makePowerPoleWallMk3, makePowerPoleWallDoubleMk3,
+} from './facility.js';
+import {
+  makeWindowSingle, makeWindowFrame, makeWindowPanel, makeWindowReinforced,
+  makeWindowAngled, makeWindowHex, makeWindowHoneycomb, makeWindowTriple,
+  makeConveyorWall, makeIndustrialRailing,
+  makeBarrierLow, makeBarrierHigh, makeChainLinkFence, makeTarpFence,
+} from './wallDetail.js';
+import {
+  makePersonalStorage, makePersonalStorageMedical, makePersonalStorageHazard,
+  makePersonalStorageHub, makePersonalStorageBlueprint, makeIndustrialFluidBuffer,
+} from './storageExpansion.js';
+import {
+  makeCraftingBench, makeCraftingBenchHub, makeEquipmentWorkshop,
+  makeBiomassBurner, makeBiomassBurnerLegacy, makeBiomassBurnerHub,
+} from './workshopExpansion.js';
+import {
+  makeBlueprintDesignerMk1, makeBlueprintDesignerMk2, makeBlueprintDesignerMk3,
+} from './blueprintExpansion.js';
+import { makeMam, makeAwesomeShop } from './researchExpansion.js';
+import {
+  makeEmptyPlatform, makeEmptyPlatformCatwalk, makeRadarTower,
+} from './railRadarExpansion.js';
+import {
+  makePowerTower, makePowerTowerPlatform, makePowerSwitch, makePriorityPowerSwitch,
+  makeModernRailingRamp, makeIndustrialRailingRamp, makeSideStairsLeft, makeSideStairsRight,
+  makeJumpPad, makeLandingPad,
+} from './accessExpansion.js';
+import { make as makeRailway, RAILWAY_CLASSES } from './railway.js';
+import { make as makeRailroadSwitchControl } from './railroadSwitchControl.js';
+import {
+  makePriorityMerger, makeMergerLift, makePriorityMergerLift, makeSplitterLift,
+  makeSmartSplitter, makeProgrammableSplitter, makeSmartSplitterLift,
+  makeProgrammableSplitterLift, makeStorageContainerMk2, makeMinerMk2, makeMinerMk3,
+  makeAwesomeSink, makeTrainStation, makeNuclearPowerPlant, makeDimensionalDepotUploader,
+  makeResourceWellExtractor, makeResourceWellPressurizer, makeParticleAccelerator,
+  makeConverter, makeQuantumEncoder, makeMainPortal, makeSatellitePortal,
+  makeAlienPowerAugmenter, makeFluidFreightPlatform, makeLookoutTower, makeTheHub,
+  makeHubTerminal, makeFluidTruckStation,
+} from './visorInventory.js';
 
 export const MODEL_MATERIALS = Object.freeze({
   frame:'#49565c', dark:'#17242b', trim:'#9ca9aa', smelter:'#c9844b',
@@ -99,6 +151,15 @@ export const MODEL_MATERIALS = Object.freeze({
   concrete:'#888d80', edge:'#4b5554', glass:'#91bbc1',
   signalGreen:'#77d653', scanRed:'#e33d32',
   barrierWhite:'#d8d9d2', hazardYellow:'#e8b321',
+  signScreen:'#1d2126', lampWhite:'#efe6cf',
+  bufferBlue:'#3f74b5', statusBlue:'#57a7f2',
+  // v36 catalogue keys (2026-12-15). catwalkGrid is the standalone flat
+  // colour for untextured parts (train-platform strip); walkway grid
+  // surfaces carry the 'catwalk-grid' texture since 2026-12-18.
+  towerDeck:'#414c50', ficsitOrange:'#e28a32', portalDark:'#283234',
+  frameDark:'#59605e', catwalkGrid:'#c3c8c5',
+  // accessExpansion keys (2026-12-15), v36 catalogue colours.
+  stairPanel:'#91a9af', jellyPaint:'#26a94e', jellySurface:'#54dd70',
 });
 
 const FOUNDATION_MODELS = [
@@ -132,6 +193,8 @@ const FOUNDATION_MODELS = [
 const FOUNDATION_DEFINITIONS = FOUNDATION_MODELS.flatMap((finish) => [1, 2, 4].map((heightM) => ({
   id:'foundation-'+finish.suffix+'-'+heightM+'m',
   make:(parts) => makeFoundation(parts, heightM, finish.surface),
+  // Studies start at the underside. Saved foundations pivot at mid-height.
+  anchorM:[0,0,-heightM/2],
   sizeKind:'named-box',
   classes:finish.byHeight[heightM],
 })));
@@ -261,49 +324,49 @@ const RAMP_FIGURES = [
 const RAMP_DEFINITIONS = RAMP_FIGURES.flatMap((figure) => figure.finishes.flatMap((finish) =>
   Object.keys(finish.byHeight).map((height) => ({
     id: figure.id + '-' + finish.suffix + '-' + height + 'm',
-    make:(parts) => figure.make(parts, Number(height), finish.key),
+    make:(parts) => figure.make(parts, Number(height), finish.key, finish.suffix),
     sizeKind:'named-box',
     classes:finish.byHeight[height],
   }))));
 
 const QUARTER_DEFINITIONS = [
-  { id:'quarter-straight-ficsit', make:(p) => makeQuarterStraight(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipe_C'] },
-  { id:'quarter-straight-asphalt', make:(p) => makeQuarterStraight(p, 'dark'), sizeKind:'named-box', classes:['Build_QuarterPipe_Asphalt_8x4_C'] },
-  { id:'quarter-straight-concretepolished', make:(p) => makeQuarterStraight(p, 'teal'), sizeKind:'named-box', classes:['Build_QuarterPipe_ConcretePolished_8x4_C'] },
-  { id:'quarter-straight-concrete', make:(p) => makeQuarterStraight(p, 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipe_Concrete_8x4_C'] },
-  { id:'quarter-straight-grip', make:(p) => makeQuarterStraight(p, 'rib'), sizeKind:'named-box', classes:['Build_QuarterPipe_Grip_8x4_C'] },
-  { id:'quarter-inverted-ficsit', make:(p) => makeQuarterInvertedStraight(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipe_02_C'] },
-  { id:'quarter-inverted-asphalt', make:(p) => makeQuarterInvertedStraight(p, 'dark'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Asphalt_8x4_C'] },
-  { id:'quarter-inverted-concretepolished', make:(p) => makeQuarterInvertedStraight(p, 'teal'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_ConcretePolished_8x4_C'] },
-  { id:'quarter-inverted-concrete', make:(p) => makeQuarterInvertedStraight(p, 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Concrete_8x4_C'] },
-  { id:'quarter-inverted-grip', make:(p) => makeQuarterInvertedStraight(p, 'rib'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Grip_8x4_C'] },
-  { id:'quarter-inner-ficsit', make:(p) => makeQuarterInner(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_01_C'] },
-  { id:'quarter-inner-asphalt', make:(p) => makeQuarterInner(p, 'dark'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Asphalt_8x4_C'] },
-  { id:'quarter-inner-concretepolished', make:(p) => makeQuarterInner(p, 'teal'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_ConcretePolished_8x4_C'] },
-  { id:'quarter-inner-concrete', make:(p) => makeQuarterInner(p, 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Concrete_8x4_C'] },
-  { id:'quarter-inner-grip', make:(p) => makeQuarterInner(p, 'rib'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Grip_8x4_C'] },
-  { id:'quarter-outer-ficsit', make:(p) => makeQuarterOuter(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_03_C'] },
-  { id:'quarter-outer-asphalt', make:(p) => makeQuarterOuter(p, 'dark'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Asphalt_8x4_C'] },
-  { id:'quarter-outer-concretepolished', make:(p) => makeQuarterOuter(p, 'teal'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_ConcretePolished_8x4_C'] },
-  { id:'quarter-outer-concrete', make:(p) => makeQuarterOuter(p, 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Concrete_8x4_C'] },
-  { id:'quarter-outer-grip', make:(p) => makeQuarterOuter(p, 'rib'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Grip_8x4_C'] },
-  { id:'quarter-inner-inverted-ficsit', make:(p) => makeQuarterInnerInverted(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_02_C'] },
-  { id:'quarter-inner-inverted-asphalt', make:(p) => makeQuarterInnerInverted(p, 'dark'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Asphalt_8x4_C'] },
-  { id:'quarter-inner-inverted-concretepolished', make:(p) => makeQuarterInnerInverted(p, 'teal'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_ConcretePolished_8x4_C'] },
-  { id:'quarter-inner-inverted-concrete', make:(p) => makeQuarterInnerInverted(p, 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Concrete_8x4_C'] },
-  { id:'quarter-inner-inverted-grip', make:(p) => makeQuarterInnerInverted(p, 'rib'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Grip_8x4_C'] },
-  { id:'quarter-outer-inverted-ficsit', make:(p) => makeQuarterOuterInverted(p, 'steel'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_04_C'] },
-  { id:'quarter-outer-inverted-asphalt', make:(p) => makeQuarterOuterInverted(p, 'dark'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Asphalt_8x4_C'] },
-  { id:'quarter-outer-inverted-concretepolished', make:(p) => makeQuarterOuterInverted(p, 'teal'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_ConcretePolished_8x4_C'] },
-  { id:'quarter-outer-inverted-concrete', make:(p) => makeQuarterOuterInverted(p, 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Concrete_8x4_C'] },
-  { id:'quarter-outer-inverted-grip', make:(p) => makeQuarterOuterInverted(p, 'rib'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Grip_8x4_C'] },
+  { id:'quarter-straight-ficsit', make:(p) => makeQuarterStraight(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipe_C'] },
+  { id:'quarter-straight-asphalt', make:(p) => makeQuarterStraight(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_QuarterPipe_Asphalt_8x4_C'] },
+  { id:'quarter-straight-concretepolished', make:(p) => makeQuarterStraight(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_QuarterPipe_ConcretePolished_8x4_C'] },
+  { id:'quarter-straight-concrete', make:(p) => makeQuarterStraight(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipe_Concrete_8x4_C'] },
+  { id:'quarter-straight-grip', make:(p) => makeQuarterStraight(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_QuarterPipe_Grip_8x4_C'] },
+  { id:'quarter-inverted-ficsit', make:(p) => makeQuarterInvertedStraight(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipe_02_C'] },
+  { id:'quarter-inverted-asphalt', make:(p) => makeQuarterInvertedStraight(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Asphalt_8x4_C'] },
+  { id:'quarter-inverted-concretepolished', make:(p) => makeQuarterInvertedStraight(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_ConcretePolished_8x4_C'] },
+  { id:'quarter-inverted-concrete', make:(p) => makeQuarterInvertedStraight(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Concrete_8x4_C'] },
+  { id:'quarter-inverted-grip', make:(p) => makeQuarterInvertedStraight(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_DownQuarterPipe_Grip_8x4_C'] },
+  { id:'quarter-inner-ficsit', make:(p) => makeQuarterInner(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_01_C'] },
+  { id:'quarter-inner-asphalt', make:(p) => makeQuarterInner(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Asphalt_8x4_C'] },
+  { id:'quarter-inner-concretepolished', make:(p) => makeQuarterInner(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_ConcretePolished_8x4_C'] },
+  { id:'quarter-inner-concrete', make:(p) => makeQuarterInner(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Concrete_8x4_C'] },
+  { id:'quarter-inner-grip', make:(p) => makeQuarterInner(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_QuarterPipeInCorner_Grip_8x4_C'] },
+  { id:'quarter-outer-ficsit', make:(p) => makeQuarterOuter(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_03_C'] },
+  { id:'quarter-outer-asphalt', make:(p) => makeQuarterOuter(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Asphalt_8x4_C'] },
+  { id:'quarter-outer-concretepolished', make:(p) => makeQuarterOuter(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_ConcretePolished_8x4_C'] },
+  { id:'quarter-outer-concrete', make:(p) => makeQuarterOuter(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Concrete_8x4_C'] },
+  { id:'quarter-outer-grip', make:(p) => makeQuarterOuter(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_QuarterPipeOutCorner_Grip_8x4_C'] },
+  { id:'quarter-inner-inverted-ficsit', make:(p) => makeQuarterInnerInverted(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_02_C'] },
+  { id:'quarter-inner-inverted-asphalt', make:(p) => makeQuarterInnerInverted(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Asphalt_8x4_C'] },
+  { id:'quarter-inner-inverted-concretepolished', make:(p) => makeQuarterInnerInverted(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_ConcretePolished_8x4_C'] },
+  { id:'quarter-inner-inverted-concrete', make:(p) => makeQuarterInnerInverted(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Concrete_8x4_C'] },
+  { id:'quarter-inner-inverted-grip', make:(p) => makeQuarterInnerInverted(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_DownQuarterPipeInCorner_Grip_8x4_C'] },
+  { id:'quarter-outer-inverted-ficsit', make:(p) => makeQuarterOuterInverted(p, 'steel', 'ficsit'), sizeKind:'named-box', classes:['Build_QuarterPipeCorner_04_C'] },
+  { id:'quarter-outer-inverted-asphalt', make:(p) => makeQuarterOuterInverted(p, 'dark', 'asphalt'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Asphalt_8x4_C'] },
+  { id:'quarter-outer-inverted-concretepolished', make:(p) => makeQuarterOuterInverted(p, 'silver', 'polished'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_ConcretePolished_8x4_C'] },
+  { id:'quarter-outer-inverted-concrete', make:(p) => makeQuarterOuterInverted(p, 'concrete', 'concrete'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Concrete_8x4_C'] },
+  { id:'quarter-outer-inverted-grip', make:(p) => makeQuarterOuterInverted(p, 'rib', 'grip'), sizeKind:'named-box', classes:['Build_DownQuarterPipeOutCorner_Grip_8x4_C'] },
   ...[
     { suffix:'asphalt', key:'dark' }, { suffix:'concrete', key:'concrete' },
     { suffix:'ficsit', key:'steel' }, { suffix:'grip', key:'rib' },
     { suffix:'polished', key:'silver' },
   ].flatMap((finish) => [1, 2, 4].map((h) => ({
     id:'quarter-extension-inner-' + finish.suffix + '-' + h + 'm',
-    make:(parts) => makeQuarterExtensionInner(parts, h, finish.key),
+    make:(parts) => makeQuarterExtensionInner(parts, h, finish.key, finish.suffix),
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddleInCorner_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_8x' + h + '_C'],
   }))),
@@ -313,7 +376,7 @@ const QUARTER_DEFINITIONS = [
     { suffix:'polished', key:'silver' },
   ].flatMap((finish) => [1, 2, 4].map((h) => ({
     id:'quarter-extension-outer-' + finish.suffix + '-' + h + 'm',
-    make:(parts) => makeQuarterExtensionOuter(parts, h, finish.key),
+    make:(parts) => makeQuarterExtensionOuter(parts, h, finish.key, finish.suffix),
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddleOutCorner_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_4x' + h + '_C'],
   }))),
@@ -323,7 +386,8 @@ const QUARTER_DEFINITIONS = [
     { suffix:'polished', key:'silver' },
   ].flatMap((finish) => [1, 2, 4].map((h) => ({
     id:'half-foundation-' + finish.suffix + '-' + h + 'm',
-    make:(parts) => makeHalfFoundation(parts, h, finish.key),
+    make:(parts) => makeHalfFoundation(parts, h, finish.key, finish.suffix),
+    anchorM:[0,0,-h/2],
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddle_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_8x' + h + '_C'],
   }))),
@@ -335,18 +399,22 @@ const MODEL_DEFINITIONS = [
   { id:'storage-cue', make:storage, classes:['Build_StorageContainerMk1_C'] },
   { id:'refinery-cue', make:refinery, classes:['Build_OilRefinery_C'] },
   { id:'manufacturer-cue', make:manufacturer, classes:['Build_ManufacturerMk1_C'] },
-  { id:'pump-cue', make:pump, axes:'depth-width-height', classes:['Build_PipelinePump_C'] },
-  { id:'merger-cue', make:merger, classes:['Build_ConveyorAttachmentMerger_C'] },
-  { id:'splitter-cue', make:splitter, classes:['Build_ConveyorAttachmentSplitter_C'] },
+  // Local Z = saved connection height minus the study's port centre.
+  // Inline fittings and conveyor openings meet their paths at actor Z=0.
+  { id:'pump-cue', make:pump, axes:'depth-width-height', anchorM:[0,0,-.92], classes:['Build_PipelinePump_C'] },
+  { id:'merger-cue', make:merger, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMerger_C'] },
+  { id:'splitter-cue', make:splitter, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitter_C'] },
   { id:'assembler-cue', make:assembler, classes:['Build_AssemblerMk1_C'] },
   { id:'foundry-cue', make:foundry, classes:['Build_FoundryMk1_C'] },
   { id:'blender-cue', make:blender, classes:['Build_Blender_C'] },
   { id:'oil-cue', make:oil, classes:['Build_OilPump_C'] },
-  { id:'water-cue', make:water, classes:['Build_WaterPump_C'] },
+  // Water and buffer flanges sit at 13.65 and 1.59 in the studies.
+  // Saved pipe endpoints are at +2.40 and +1.75 respectively.
+  { id:'water-cue', make:water, anchorM:[0,0,-11.25], classes:['Build_WaterPump_C'] },
   { id:'miner-cue', make:miner, classes:['Build_MinerMk1_C'] },
   { id:'packager-cue', make:packager, classes:['Build_Packager_C'] },
-  { id:'buffer-cue', make:buffer, classes:['Build_PipeStorageTank_C'] },
-  { id:'pipe-cross-cue', make:pipeCross, classes:['Build_PipelineJunction_Cross_C'] },
+  { id:'buffer-cue', make:buffer, anchorM:[0,0,.16], classes:['Build_PipeStorageTank_C'] },
+  { id:'pipe-cross-cue', make:pipeCross, anchorM:[0,0,-1.14], classes:['Build_PipelineJunction_Cross_C'] },
   ...FOUNDATION_DEFINITIONS,
   { id:'wall-panel', make:wall, axes:'depth-width-height', classes:[
     'Build_Wall_8x4_01_C','Build_Wall_8x4_02_C',
@@ -378,12 +446,21 @@ const MODEL_DEFINITIONS = [
   { id:'catwalk-straight', make:makeCatwalkStraight, classes:['Build_CatwalkStraight_C'] },
   { id:'catwalk-cross', make:makeCatwalkCrossing, classes:['Build_CatwalkCross_C'] },
   { id:'catwalk-stairs', make:makeCatwalkStairs, classes:['Build_CatwalkStairs_C'] },
+  // v34 additions (2026-12-11): walkway/catwalk types absent from the v27 set.
+  { id:'walkway-cross', make:makeWalkwayCrossing, classes:['Build_WalkwayCross_C'] },
+  { id:'walkway-tee', make:makeWalkwayT, classes:['Build_WalkwayT_C'] },
+  { id:'catwalk-corner', make:makeCatwalkCorner, classes:['Build_CatwalkCorner_C'] },
+  { id:'catwalk-tee', make:makeCatwalkT, classes:['Build_CatwalkT_C'] },
+  { id:'catwalk-ramp', make:makeCatwalkRamp, classes:['Build_CatwalkRamp_C'] },
   { id:'roof-orange-flat', make:makeRoofFlat, classes:['Build_Roof_Orange_01_C'] },
   { id:'roof-orange-1m', make:makeRoof1, sizeKind:'named-box', classes:['Build_Roof_Orange_02_C'] },
   { id:'roof-orange-2m', make:makeRoof2, sizeKind:'named-box', classes:['Build_Roof_Orange_03_C'] },
   { id:'roof-orange-4m', make:makeRoof4, sizeKind:'named-box', classes:['Build_Roof_Orange_04_C'] },
-  { id:'modern-railing', make:modernRailing, classes:['Build_Railing_01_C'] },
-  { id:'road-barrier', make:roadBarrier, classes:['Build_Concrete_Barrier_01_C'] },
+  // Railings/barriers/fences run along actor Y in game (clearance x +-25 cm,
+  // y +-200 cm in buildings.json), so the X-long studies map via
+  // depth-width-height like the walls; without it they render sideways.
+  { id:'modern-railing', make:modernRailing, axes:'depth-width-height', classes:['Build_Railing_01_C'] },
+  { id:'road-barrier', make:roadBarrier, axes:'depth-width-height', classes:['Build_Concrete_Barrier_01_C'] },
   { id:'pillar-big-metal', make:makePillarBigMetal, classes:['Build_PillarMiddle_C'] },
   { id:'pillar-big-concrete', make:makePillarBigConcrete, classes:['Build_PillarMiddle_Concrete_C'] },
   { id:'pillar-big-frame', make:makePillarBigFrame, classes:['Build_PillarMiddle_Frame_C'] },
@@ -409,37 +486,123 @@ const MODEL_DEFINITIONS = [
   { id:'power-pole-mk1', make:makePowerPoleMk1, classes:['Build_PowerPoleMk1_C'] },
   { id:'power-pole-mk2', make:makePowerPoleMk2, classes:['Build_PowerPoleMk2_C'] },
   { id:'power-pole-mk3', make:makePowerPoleMk3, classes:['Build_PowerPoleMk3_C'] },
+  // v34 facility (2026-12-11): standalone signs (panel only, no pole), lights,
+  // power storage and wall outlets. Sign casing thickness follows the icon.
+  { id:'sign-label-2m', make:makeSignSmall, classes:['Build_StandaloneWidgetSign_Small_C'] },
+  { id:'sign-label-3m', make:makeSignSmallWide, classes:['Build_StandaloneWidgetSign_SmallWide_C'] },
+  { id:'sign-label-4m', make:makeSignSmallVeryWide, classes:['Build_StandaloneWidgetSign_SmallVeryWide_C'] },
+  { id:'sign-square-05m', make:makeSignSquareTiny, classes:['Build_StandaloneWidgetSign_Square_Tiny_C'] },
+  { id:'sign-square-1m', make:makeSignSquareSmall, classes:['Build_StandaloneWidgetSign_Square_Small_C'] },
+  { id:'sign-square-2m', make:makeSignSquare, classes:['Build_StandaloneWidgetSign_Square_C'] },
+  { id:'sign-display', make:makeSignMedium, classes:['Build_StandaloneWidgetSign_Medium_C'] },
+  { id:'sign-portrait', make:makeSignPortrait, classes:['Build_StandaloneWidgetSign_Portrait_C'] },
+  { id:'sign-billboard-small', make:makeSignLarge, classes:['Build_StandaloneWidgetSign_Large_C'] },
+  { id:'sign-billboard-large', make:makeSignHuge, classes:['Build_StandaloneWidgetSign_Huge_C'] },
+  // Sign poles: single prism post under the matching panel (facility.js).
+  { id:'sign-pole', make:makeSignPoleSmall, classes:['Build_SignPole_C','Build_SignPole_Small_C'] },
+  { id:'sign-pole-medium', make:makeSignPoleMedium, classes:['Build_SignPole_Medium_C'] },
+  { id:'sign-pole-portrait', make:makeSignPolePortrait, classes:['Build_SignPole_Portrait_C'] },
+  { id:'sign-pole-large', make:makeSignPoleLarge, classes:['Build_SignPole_Large_C'] },
+  { id:'sign-pole-huge', make:makeSignPoleHuge, classes:['Build_SignPole_Huge_C'] },
+  { id:'ceiling-light', make:makeCeilingLight, classes:['Build_CeilingLight_C'] },
+  { id:'street-light', make:makeStreetLight, classes:['Build_StreetLight_C'] },
+  { id:'floodlight-wall', make:makeFloodlightWall, classes:['Build_FloodlightWall_C'] },
+  { id:'floodlight-tower', make:makeFloodlightPole, classes:['Build_FloodlightPole_C'] },
+  { id:'lights-control-panel', make:makeLightsControlPanel, classes:['Build_LightsControlPanel_C'] },
+  { id:'power-storage', make:makePowerStorageMk1, classes:['Build_PowerStorageMk1_C'] },
+  { id:'wall-outlet-mk1', make:makePowerPoleWall, axes:'depth-width-height', classes:['Build_PowerPoleWall_C'] },
+  { id:'wall-outlet-double-mk1', make:makePowerPoleWallDouble, axes:'depth-width-height', classes:['Build_PowerPoleWallDouble_C'] },
+  { id:'wall-outlet-mk2', make:makePowerPoleWallMk2, axes:'depth-width-height', classes:['Build_PowerPoleWall_Mk2_C'] },
+  { id:'wall-outlet-double-mk2', make:makePowerPoleWallDoubleMk2, axes:'depth-width-height', classes:['Build_PowerPoleWallDouble_Mk2_C'] },
+  { id:'wall-outlet-mk3', make:makePowerPoleWallMk3, axes:'depth-width-height', classes:['Build_PowerPoleWall_Mk3_C'] },
+  { id:'wall-outlet-double-mk3', make:makePowerPoleWallDoubleMk3, axes:'depth-width-height', classes:['Build_PowerPoleWallDouble_Mk3_C'] },
   { id:'fuel-generator', make:makeFuelGenerator, classes:['Build_GeneratorFuel_C'] },
-  { id:'freight-platform', make:makeFreightPlatform, classes:['Build_TrainDockingStation_C'] },
+  { id:'freight-platform', make:makeFreightPlatform, axes:'depth-width-height', classes:['Build_TrainDockingStation_C'] },
   { id:'geothermal-generator', make:makeGeothermalGenerator, classes:['Build_GeneratorGeoThermal_C'] },
   { id:'coal-generator', make:makeCoalGenerator, classes:['Build_GeneratorCoal_C'] },
-  { id:'pipeline-valve', make:makePipelineValve, classes:['Build_Valve_C'] },
-  { id:'pipeline-wall-hole', make:makePipelineWallHole, classes:['Build_PipelineSupportWallHole_C'] },
-  { id:'pipeline-floor-hole', make:makePipelineFloorHole, classes:['Build_FoundationPassthrough_Pipe_C'] },
+  { id:'pipeline-valve', make:makePipelineValve, axes:'depth-width-height', anchorM:[0,.06,-1], classes:['Build_Valve_C'] },
+  { id:'pipeline-wall-hole', make:makePipelineWallHole, axes:'depth-width-height', anchorM:[0,0,-1], classes:['Build_PipelineSupportWallHole_C'] },
+  { id:'pipeline-floor-hole', make:makePipelineFloorHole, optionalHeight:true, classes:['Build_FoundationPassthrough_Pipe_C'] },
+  { id:'pipeline-wall-support', make:makePipelineWallSupport, anchorM:[1.5,0,-1], classes:['Build_PipelineSupportWall_C'] },
   { id:'conveyor-wall-mount', make:makeConveyorWallMount, classes:['Build_ConveyorPoleWall_C'] },
-  { id:'conveyor-lift-floor-hole', make:makeConveyorLiftFloorHole, classes:['Build_FoundationPassthrough_Lift_C'] },
-  { id:'hypertube-floor-hole', make:makeHypertubeFloorHole, classes:['Build_FoundationPassthrough_Hypertube_C'] },
-  { id:'hypertube-support', make:makeHypertubeSupport, classes:['Build_PipeHyperSupport_C'] },
+  { id:'conveyor-lift-floor-hole', make:makeConveyorLiftFloorHole, optionalHeight:true, classes:['Build_FoundationPassthrough_Lift_C'] },
+  { id:'hypertube-floor-hole', make:makeHypertubeFloorHole, optionalHeight:true, classes:['Build_FoundationPassthrough_Hypertube_C'] },
+  { id:'hypertube-support', make:makeHypertubeSupport, axes:'depth-width-height', extendAxis:2, classes:['Build_PipeHyperSupport_C'] },
   { id:'hypertube-wall-support', make:makeHypertubeWallSupport, classes:['Build_HyperTubeWallSupport_C'] },
-  { id:'hypertube-wall-hole', make:makeHypertubeWallHole, classes:['Build_HyperTubeWallHole_C'] },
+  { id:'hypertube-wall-hole', make:makeHypertubeWallHole, axes:'depth-width-height', classes:['Build_HyperTubeWallHole_C'] },
   { id:'conveyor-ceiling-mount', make:makeConveyorCeilingMount, classes:['Build_ConveyorCeilingAttachment_C'] },
   { id:'conveyor-wall-hole', make:makeConveyorWallHole, classes:['Build_ConveyorWallHole_C'] },
-  { id:'hypertube-junction', make:makeHypertubeJunction, classes:['Build_HyperTubeJunction_C'] },
-  { id:'hypertube-branch', make:makeHypertubeBranch, classes:['Build_HypertubeTJunction_C'] },
-  { id:'pipeline-junction-t', make:makePipelineJunctionT, classes:['Build_PipelineJunction_T_C'] },
-  { id:'pipeline-pump-mk2', make:makePipelinePumpMk2, classes:['Build_PipelinePumpMk2_C'] },
+  { id:'hypertube-junction', make:makeHypertubeJunction, anchorM:[0,0,-1], classes:['Build_HyperTubeJunction_C'] },
+  { id:'hypertube-branch', make:makeHypertubeBranch, anchorM:[0,0,-1], classes:['Build_HypertubeTJunction_C'] },
+  { id:'pipeline-junction-t', make:makePipelineJunctionT, anchorM:[.50,0,-1], classes:['Build_PipelineJunction_T_C'] },
+  { id:'pipeline-pump-mk2', make:makePipelinePumpMk2, axes:'depth-width-height', anchorM:[0,0,-1], classes:['Build_PipelinePumpMk2_C'] },
   { id:'drone-port', make:makeDronePort, classes:['Build_DroneStation_C'] },
   { id:'truck-station', make:makeTruckStation, classes:['Build_TruckStation_C'] },
-  { id:'conveyor-monitor', make:makeConveyorMonitor, classes:['Build_ConveyorMonitor_C'] },
+  { id:'conveyor-monitor', make:makeConveyorMonitor, axes:'depth-width-height', anchorM:[0,0,-.5], classes:['Build_ConveyorMonitor_C'] },
   { id:'railroad-block-signal', make:makeRailroadBlockSignal, classes:['Build_RailroadBlockSignal_C'] },
   { id:'railroad-path-signal', make:makeRailroadPathSignal, classes:['Build_RailroadPathSignal_C'] },
-  { id:'pipeline-stackable-support', make:makePipelineStackableSupport, classes:['Build_PipeSupportStackable_C'] },
+  // Blueprint Switch Component: SM_TrainSwitch_01 at (-200, 390, 0) cm, Yaw -90,
+  // scale 0.75. sizeKind stays unknown in sav_core (marker policy preserved).
+  { id:'railroad-switch-control', make:makeRailroadSwitchControl, anchorM:[-2,3.9,0], classes:['Build_RailroadSwitchControl_C'] },
+  { id:'pipeline-stackable-support', make:makePipelineStackableSupport, axes:'depth-width-height', classes:['Build_PipeSupportStackable_C'] },
   { id:'conveyor-stackable-pole', make:makeConveyorStackablePole, classes:['Build_ConveyorPoleStackable_C'] },
-  { id:'hypertube-stackable-support', make:makeHypertubeStackableSupport, classes:['Build_HyperPoleStackable_C'] },
+  { id:'hypertube-stackable-support', make:makeHypertubeStackableSupport, axes:'depth-width-height', classes:['Build_HyperPoleStackable_C'] },
   // extendAxis 2 = pose[12] = clearance Z. Use only saved mHeight; class
   // reference height (class-reserve-length) stays envelope-only.
-  { id:'pipeline-support', make:makePipelineSupport, extendAxis:2, classes:['Build_PipelineSupport_C'] },
+  // Pipe/hypertube supports are authored with the pipe along study Z;
+  // depth-width-height maps that to actor X, which is how connected
+  // centrelines run in saves (measured, not assumed).
+  { id:'pipeline-support', make:makePipelineSupport, axes:'depth-width-height', extendAxis:2, classes:['Build_PipelineSupport_C'] },
   { id:'conveyor-pole', make:makeConveyorPole, extendAxis:2, classes:['Build_ConveyorPole_C'] },
+  // v36 additions (2026-12-15): personal storage family, industrial fluid
+  // buffer, biomass burners, crafting bench/workshop, blueprint designers,
+  // MAM, AWESOME Shop, empty train platforms and radar tower, migrated from
+  // VerticalBuild-Visor-3D-v36.zip ("r35" delivery). Authored studies with
+  // the zero anchor; actor-local pivots still need save review (README).
+  { id:'personal-storage', make:makePersonalStorage, classes:['Build_StoragePlayer_C'] },
+  { id:'personal-storage-medical', make:makePersonalStorageMedical, classes:['Build_StorageMedkit_C'] },
+  { id:'personal-storage-hazard', make:makePersonalStorageHazard, classes:['Build_StorageHazard_C'] },
+  { id:'personal-storage-hub', make:makePersonalStorageHub, classes:['Build_StorageIntegrated_C'] },
+  { id:'personal-storage-blueprint', make:makePersonalStorageBlueprint, classes:['Build_StorageBlueprint_C'] },
+  { id:'industrial-fluid-buffer', make:makeIndustrialFluidBuffer, classes:['Build_IndustrialTank_C'] },
+  { id:'crafting-bench', make:makeCraftingBench, classes:['Build_WorkBench_C'] },
+  { id:'crafting-bench-hub', make:makeCraftingBenchHub, classes:['Build_WorkBenchIntegrated_C'] },
+  { id:'equipment-workshop', make:makeEquipmentWorkshop, classes:['Build_Workshop_C'] },
+  { id:'biomass-burner', make:makeBiomassBurner, classes:['Build_GeneratorBiomass_Automated_C'] },
+  { id:'biomass-burner-legacy', make:makeBiomassBurnerLegacy, classes:['Build_GeneratorBiomass_C'] },
+  { id:'biomass-burner-hub', make:makeBiomassBurnerHub, classes:['Build_GeneratorIntegratedBiomass_C'] },
+  { id:'blueprint-designer-mk1', make:makeBlueprintDesignerMk1, classes:['Build_BlueprintDesigner_C'] },
+  { id:'blueprint-designer-mk2', make:makeBlueprintDesignerMk2, classes:['Build_BlueprintDesigner_MK2_C'] },
+  { id:'blueprint-designer-mk3', make:makeBlueprintDesignerMk3, classes:['Build_BlueprintDesigner_Mk3_C'] },
+  { id:'mam', make:makeMam, classes:['Build_Mam_C'] },
+  { id:'awesome-shop', make:makeAwesomeShop, classes:['Build_ResourceSinkShop_C'] },
+  { id:'empty-platform', make:makeEmptyPlatform, axes:'depth-width-height', classes:['Build_TrainPlatformEmpty_C'] },
+  { id:'empty-platform-catwalk', make:makeEmptyPlatformCatwalk, axes:'depth-width-height', classes:['Build_TrainPlatformEmpty_02_C'] },
+  { id:'radar-tower', make:makeRadarTower, classes:['Build_RadarTower_C'] },
+  // Access additions (2026-12-15): power towers and switches, ramp
+  // railings, side stairs, jump pad and U-Jelly landing pad, migrated
+  // from VerticalBuild-Visor-3D-v36.zip ("r35" delivery) access forms.
+  // Authored studies with the zero anchor; actor-local pivots still
+  // need save review (README). assetViewer flags the fixed-size forms
+  // the Asset Viewer in game_data/curated/assets-viewer also lists.
+  { id:'power-tower', make:makePowerTower, axes:'depth-width-height', assetViewer:true, classes:['Build_PowerTower_C'] },
+  { id:'power-tower-platform', make:makePowerTowerPlatform, axes:'depth-width-height', assetViewer:true, classes:['Build_PowerTowerPlatform_C'] },
+  { id:'power-switch', make:makePowerSwitch, assetViewer:true, classes:['Build_PowerSwitch_C'] },
+  { id:'priority-power-switch', make:makePriorityPowerSwitch, assetViewer:true, classes:['Build_PriorityPowerSwitch_C'] },
+  // Ramp railings: same actor-Y run (classFootprintsMeters [0.5, 8.0]).
+  { id:'modern-railing-ramp-1m', make:(p) => makeModernRailingRamp(p, 1), axes:'depth-width-height', assetViewer:true, classes:['Build_SM_RailingRamp_8x1_01_C'] },
+  { id:'modern-railing-ramp-2m', make:(p) => makeModernRailingRamp(p, 2), axes:'depth-width-height', assetViewer:true, classes:['Build_SM_RailingRamp_8x2_01_C'] },
+  { id:'modern-railing-ramp-4m', make:(p) => makeModernRailingRamp(p, 4), axes:'depth-width-height', assetViewer:true, classes:['Build_SM_RailingRamp_8x4_01_C'] },
+  { id:'industrial-railing-ramp-1m-left', make:(p) => makeIndustrialRailingRamp(p, 1, 'L'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x1_L_C'] },
+  { id:'industrial-railing-ramp-1m-right', make:(p) => makeIndustrialRailingRamp(p, 1, 'R'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x1_R_C'] },
+  { id:'industrial-railing-ramp-2m-left', make:(p) => makeIndustrialRailingRamp(p, 2, 'L'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x2_L_C'] },
+  { id:'industrial-railing-ramp-2m-right', make:(p) => makeIndustrialRailingRamp(p, 2, 'R'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x2_R_C'] },
+  { id:'industrial-railing-ramp-4m-left', make:(p) => makeIndustrialRailingRamp(p, 4, 'L'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x4_L_C'] },
+  { id:'industrial-railing-ramp-4m-right', make:(p) => makeIndustrialRailingRamp(p, 4, 'R'), axes:'depth-width-height', assetViewer:true, classes:['Build_FenceRamp_8x4_R_C'] },
+  { id:'side-stairs-left', make:makeSideStairsLeft, assetViewer:true, classes:['Build_Stairs_Left_01_C'] },
+  { id:'side-stairs-right', make:makeSideStairsRight, assetViewer:true, classes:['Build_Stairs_Right_01_C'] },
+  { id:'jump-pad', make:makeJumpPad, assetViewer:true, classes:['Build_JumpPadAdjustable_C'] },
+  { id:'jelly-landing-pad', make:makeLandingPad, assetViewer:true, classes:['Build_LandingPad_C'] },
   ...RAMP_DEFINITIONS,
   ...QUARTER_DEFINITIONS,
   // Walls (clearance-reserve): axes depth-width-height like wall-panel so
@@ -489,9 +652,43 @@ const MODEL_DEFINITIONS = [
   { id:'door-hole-steel', make:(p) => makeGateHole(p, 'steel'), axes:'depth-width-height', classes:['Build_SteelWall_8x4_Gate_01_C'] },
   { id:'door-hole-concrete', make:(p) => makeGateHole(p, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_Gate_8x4_C'] },
   { id:'door-automated', make:(p) => makeAutomatedGate(p, 'orange'), axes:'depth-width-height', classes:['Build_Gate_Automated_8x4_C'] },
+  // v34 wall detail (2026-12-11): window walls and conveyor-hole walls per
+  // finish (frame recolor only), fixed-pattern windows, barriers and fences.
+  { id:'window-single-ficsit', make:(p) => makeWindowSingle(p, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Window_8x4_01_C'] },
+  { id:'window-single-steel', make:(p) => makeWindowSingle(p, 'steel'), axes:'depth-width-height', classes:['Build_SteelWall_8x4_Window_01_C'] },
+  { id:'window-single-concrete', make:(p) => makeWindowSingle(p, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_Window_01_C'] },
+  { id:'window-frame-ficsit', make:(p) => makeWindowFrame(p, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Window_8x4_02_C'] },
+  { id:'window-frame-steel', make:(p) => makeWindowFrame(p, 'steel'), axes:'depth-width-height', classes:['Build_SteelWall_8x4_Window_03_C'] },
+  { id:'window-frame-concrete', make:(p) => makeWindowFrame(p, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_Window_02_C'] },
+  { id:'window-panel-ficsit', make:(p) => makeWindowPanel(p, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Window_8x4_03_C'] },
+  { id:'window-panel-steel', make:(p) => makeWindowPanel(p, 'steel'), axes:'depth-width-height', classes:['Build_SteelWall_8x4_Window_04_C'] },
+  { id:'window-panel-concrete', make:(p) => makeWindowPanel(p, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_Window_03_C'] },
+  { id:'window-reinforced-ficsit', make:(p) => makeWindowReinforced(p, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Window_8x4_04_C'] },
+  { id:'window-reinforced-steel', make:(p) => makeWindowReinforced(p, 'steel'), axes:'depth-width-height', classes:['Build_SteelWall_8x4_Window_02_C'] },
+  { id:'window-reinforced-concrete', make:(p) => makeWindowReinforced(p, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_Window_04_C'] },
+  { id:'window-angled', make:makeWindowAngled, axes:'depth-width-height', classes:['Build_Wall_Window_8x4_05_C'] },
+  { id:'window-hex', make:makeWindowHex, axes:'depth-width-height', classes:['Build_Wall_Window_Thin_8x4_02_C'] },
+  { id:'window-honeycomb', make:makeWindowHoneycomb, axes:'depth-width-height', classes:['Build_Wall_Window_8x4_06_C'] },
+  { id:'window-triple', make:makeWindowTriple, axes:'depth-width-height', classes:['Build_Wall_Window_8x4_07_C'] },
+  { id:'wall-conveyor-x1-ficsit', make:(p) => makeConveyorWall(p, 1, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_03_C'] },
+  { id:'wall-conveyor-x1-steel', make:(p) => makeConveyorWall(p, 1, 'steel'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_03_Steel_C'] },
+  { id:'wall-conveyor-x1-concrete', make:(p) => makeConveyorWall(p, 1, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_ConveyorHole_01_C'] },
+  { id:'wall-conveyor-x2-ficsit', make:(p) => makeConveyorWall(p, 2, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_02_C'] },
+  { id:'wall-conveyor-x2-steel', make:(p) => makeConveyorWall(p, 2, 'steel'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_02_Steel_C'] },
+  { id:'wall-conveyor-x2-concrete', make:(p) => makeConveyorWall(p, 2, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_ConveyorHole_02_C'] },
+  { id:'wall-conveyor-x3-ficsit', make:(p) => makeConveyorWall(p, 3, 'orange'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_01_C'] },
+  { id:'wall-conveyor-x3-steel', make:(p) => makeConveyorWall(p, 3, 'steel'), axes:'depth-width-height', classes:['Build_Wall_Conveyor_8x4_01_Steel_C'] },
+  { id:'wall-conveyor-x3-concrete', make:(p) => makeConveyorWall(p, 3, 'concrete'), axes:'depth-width-height', classes:['Build_Wall_Concrete_8x4_ConveyorHole_03_C'] },
+  // Same actor-Y run as modern-railing above (barriers' clearance boxes
+  // carry a 90-degree yaw, per geometry.rs).
+  { id:'industrial-railing', make:makeIndustrialRailing, axes:'depth-width-height', classes:['Build_Fence_01_C'] },
+  { id:'barrier-low', make:makeBarrierLow, axes:'depth-width-height', classes:['Build_Barrier_Low_01_C'] },
+  { id:'barrier-high', make:makeBarrierHigh, axes:'depth-width-height', classes:['Build_Barrier_Tall_01_C'] },
+  { id:'construction-fence', make:makeChainLinkFence, axes:'depth-width-height', classes:['Build_ChainLinkFence_C'] },
+  { id:'tarp-fence', make:makeTarpFence, axes:'depth-width-height', classes:['Build_TarpFence_C'] },
   // Frames: named-box except the wall frame (clearance).
-  { id:'frame-foundation', make:makeFrameFoundation, sizeKind:'named-box', classes:['Build_Foundation_Frame_01_C'] },
-  { id:'frame-glass-foundation', make:makeFrameGlassFoundation, sizeKind:'named-box', classes:['Build_FoundationGlass_01_C'] },
+  { id:'frame-foundation', make:makeFrameFoundation, anchorM:[0,0,-2], sizeKind:'named-box', classes:['Build_Foundation_Frame_01_C'] },
+  { id:'frame-glass-foundation', make:makeFrameGlassFoundation, anchorM:[0,0,-.5], sizeKind:'named-box', classes:['Build_FoundationGlass_01_C'] },
   { id:'frame-wall', make:makeFrameWall, axes:'depth-width-height', classes:['Build_Wall_Frame_01_C'] },
   { id:'frame-ramp', make:makeFrameRamp, sizeKind:'named-box', classes:['Build_Ramp_Frame_01_C'] },
   { id:'frame-ramp-inverted', make:makeFrameRampInverted, sizeKind:'named-box', classes:['Build_Ramp_Frame_Inverted_01_C'] },
@@ -534,6 +731,38 @@ const MODEL_DEFINITIONS = [
   { id:'roof-window-outer-1m', make:makeRoofWindowOuter1, classes:['Build_Roof_Window_OutCorner_01_C'] },
   { id:'roof-window-outer-2m', make:makeRoofWindowOuter2, classes:['Build_Roof_Window_OutCorner_02_C'] },
   { id:'roof-window-outer-4m', make:makeRoofWindowOuter4, classes:['Build_Roof_Window_OutCorner_03_C'] },
+  // Visor 3D inventory (2026-12-16): every GLB class published by
+  // tools/regional_deliveries.py must also exist in the catalogue. Cue
+  // volumes from visorInventory.js; routing variants keep the base anchor.
+  { id:'priority-merger', make:makePriorityMerger, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMergerPriority_C'] },
+  { id:'merger-lift', make:makeMergerLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMergerLift_C'] },
+  { id:'priority-merger-lift', make:makePriorityMergerLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMergerPriorityLift_C'] },
+  { id:'splitter-lift', make:makeSplitterLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitterLift_C'] },
+  { id:'smart-splitter', make:makeSmartSplitter, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitterSmart_C'] },
+  { id:'programmable-splitter', make:makeProgrammableSplitter, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitterProgrammable_C'] },
+  { id:'smart-splitter-lift', make:makeSmartSplitterLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitterSmartLift_C'] },
+  { id:'programmable-splitter-lift', make:makeProgrammableSplitterLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentSplitterProgrammableLift_C'] },
+  { id:'storage-cue-mk2', make:makeStorageContainerMk2, classes:['Build_StorageContainerMk2_C'] },
+  { id:'miner-mk2', make:makeMinerMk2, classes:['Build_MinerMk2_C'] },
+  { id:'miner-mk3', make:makeMinerMk3, classes:['Build_MinerMk3_C'] },
+  { id:'awesome-sink', make:makeAwesomeSink, classes:['Build_ResourceSink_C'] },
+  { id:'train-station', make:makeTrainStation, classes:['Build_TrainStation_C'] },
+  { id:'nuclear-power-plant', make:makeNuclearPowerPlant, classes:['Build_GeneratorNuclear_C'] },
+  { id:'dimensional-depot-uploader', make:makeDimensionalDepotUploader, classes:['Build_CentralStorage_C'] },
+  { id:'resource-well-extractor', make:makeResourceWellExtractor, classes:['Build_FrackingExtractor_C'] },
+  { id:'resource-well-pressurizer', make:makeResourceWellPressurizer, classes:['Build_FrackingSmasher_C'] },
+  { id:'particle-accelerator', make:makeParticleAccelerator, classes:['Build_HadronCollider_C'] },
+  { id:'converter', make:makeConverter, classes:['Build_Converter_C'] },
+  { id:'quantum-encoder', make:makeQuantumEncoder, classes:['Build_QuantumEncoder_C'] },
+  { id:'main-portal', make:makeMainPortal, classes:['Build_Portal_C'] },
+  { id:'satellite-portal', make:makeSatellitePortal, classes:['Build_PortalSatellite_C'] },
+  { id:'alien-power-augmenter', make:makeAlienPowerAugmenter, classes:['Build_AlienPowerBuilding_C'] },
+  { id:'fluid-freight-platform', make:makeFluidFreightPlatform, classes:['Build_TrainDockingStationLiquid_C'] },
+  { id:'lookout-tower', make:makeLookoutTower, classes:['Build_LookoutTower_C'] },
+  { id:'the-hub', make:makeTheHub, classes:['Build_TradingPost_C'] },
+  { id:'hub-terminal', make:makeHubTerminal, classes:['Build_HubTerminal_C'] },
+  { id:'fluid-truck-station', make:makeFluidTruckStation, classes:['Build_FluidTruckStation_C'] },
+  { id:'railway', make:makeRailway, axes:'depth-width-height', extendAxis:0, classes:[...RAILWAY_CLASSES] },
 ];
 
 // Authored vertices are actor-local metres. The zero anchor is an explicit
@@ -564,13 +793,19 @@ export function modelParts(model, extendM) {
     // Saved beams occupy actor-local X=0..length (mapdata footprint_for_instance).
     const startShift = Number.isInteger(model.extendAxis) && model.extendAxis === 0
       && Number.isFinite(extendM) && extendM > 0 ? extendM / 2 : 0;
-    for (const {key,geometry} of source) {
+    for (const {key,geometry,texture} of source) {
       if (!MODEL_MATERIALS[key]) throw new Error('Unknown model material: '+key);
       const flat = geometry.index ? geometry.toNonIndexed() : geometry;
       try {
         const a = flat.attributes.position.array;
-        if (!groups.has(key)) groups.set(key,[]);
-        const out = groups.get(key);
+        const uvAttr = texture ? flat.attributes.uv : null;
+        if (texture && (!uvAttr || uvAttr.count * 3 !== a.length)) {
+          throw new Error('Missing or mismatched UV attribute for textured part: ' + model.id + ' (' + texture + ')');
+        }
+        const groupKey = texture ? key + '|' + texture : key;
+        if (!groups.has(groupKey)) groups.set(groupKey, { key, texture: texture || null, positions: [], uv: texture ? [] : null });
+        const group = groups.get(groupKey);
+        const out = group.positions;
         for (let i=0;i<a.length;i+=3) {
           const raw = model.axes === 'depth-width-height'
             ? [a[i+2],a[i],a[i+1]] : [a[i],-a[i+2],a[i+1]];
@@ -581,16 +816,24 @@ export function modelParts(model, extendM) {
           }
           out.push(...p);
         }
+        if (uvAttr) {
+          const u = uvAttr.array;
+          for (let i=0;i<u.length;i++) {
+            if (!Number.isFinite(u[i])) throw new Error('Nonfinite model UV: '+model.id);
+            group.uv.push(u[i]);
+          }
+        }
       } finally {
         if (flat !== geometry) flat.dispose();
       }
     }
     const span = max.map((v,k)=>v-min[k]);
     if (!groups.size || span.some(v=>!(v>0))) throw new Error('Empty model: '+model.id);
-    return Array.from(groups,([key,positions])=>Object.freeze({
-      name:'model-'+key, kind:'solid', color:MODEL_MATERIALS[key],
+    return Array.from(groups.values(),({key,texture,positions,uv})=>Object.freeze({
+      name:'model-'+(texture || key), kind:'solid', color:MODEL_MATERIALS[key],
       opacity:key==='glass' ? .21 : 1,
       positions:Object.freeze(positions),
+      ...(texture ? { texture, uv:Object.freeze(uv) } : null),
       space:'model',
     }));
   } finally {
