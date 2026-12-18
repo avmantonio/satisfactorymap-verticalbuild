@@ -4,7 +4,7 @@
 export const REGIONAL_MAGIC = new Uint8Array([0x53, 0x4d, 0x52, 0x45, 0x47, 0x33, 0x44, 0x00]);
 export const REGIONAL_SCHEMA_VERSION = 1;
 export const REGIONAL_HEADER_BYTES = 128;
-export const REGIONAL_ADMISSION_LIMIT = 8000;
+export const REGIONAL_ADMISSION_LIMIT = 24000;
 export const REGIONAL_MAX_FRAME_BYTES = 67108864;
 
 const TYPE_KEYS = ["typePath", "label", "category", "subcategory"];
@@ -357,11 +357,16 @@ function parseHeightM(value) {
   return heightM;
 }
 
-function parseTopTransform(value) {
+function parseTopTransform(value, ownerIndex, count) {
   if (value === null) {
     return null;
   }
-  exactKeys(value, TOP_TRANSFORM_KEYS, "topTransform");
+  const linked = Object.hasOwn(value, "connectedOwners");
+  const passthrough = Object.hasOwn(value, "passthroughEnds");
+  const keys = [...TOP_TRANSFORM_KEYS];
+  if (linked) keys.push("connectedOwners");
+  if (passthrough) keys.push("passthroughEnds");
+  exactKeys(value, keys, "topTransform");
   const translationM = vec3(value.translationM, "topTransform.translationM");
   const rotation = vec4(value.rotation, "topTransform.rotation");
   const rotationPresent = requireBoolean(value.rotationPresent, "topTransform.rotationPresent");
@@ -372,7 +377,23 @@ function parseTopTransform(value) {
   } else if (rotation[0] !== 0 || rotation[1] !== 0 || rotation[2] !== 0 || rotation[3] !== 1) {
     throw invalidFrame("omitted topTransform.rotation must be identity");
   }
-  return { translationM, rotation, rotationPresent };
+  const top = { translationM, rotation, rotationPresent };
+  if (linked) {
+    const owners = value.connectedOwners;
+    if (!Array.isArray(owners) || owners.length !== 2 || owners.some(i => i !== null &&
+        (!Number.isInteger(i) || i < 0 || i >= count || i === ownerIndex))) {
+      throw invalidFrame("Invalid lift connection indices");
+    }
+    top.connectedOwners = owners;
+  }
+  if (passthrough) {
+    const ends = value.passthroughEnds;
+    if (!Array.isArray(ends) || ends.length !== 2 || ends.some(v => typeof v !== "boolean")) {
+      throw invalidFrame("Invalid lift passthroughEnds");
+    }
+    top.passthroughEnds = ends;
+  }
+  return top;
 }
 
 function sameF64(a, b) {
@@ -492,7 +513,7 @@ export function decodeRegionalScene(bytes, expectedRequestId) {
     throw invalidFrame("Frame exceeds 64 MiB");
   }
   if (n > REGIONAL_ADMISSION_LIMIT) {
-    throw invalidFrame("Occupant count exceeds 8000");
+    throw invalidFrame("Occupant count exceeds " + REGIONAL_ADMISSION_LIMIT);
   }
   if (reserved !== 0) {
     throw invalidFrame("Reserved header field is not zero");
@@ -719,7 +740,7 @@ export function decodeRegionalScene(bytes, expectedRequestId) {
       poseFlags,
       pathState: row.pathState,
       uncertainty: row.uncertainty.slice(),
-      topTransform: parseTopTransform(row.topTransform),
+      topTransform: parseTopTransform(row.topTransform, i, n),
       heightM: parseHeightM(row.heightM),
     });
   }
