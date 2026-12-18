@@ -458,6 +458,13 @@ pub fn footprint_pixels(type_path: &str) -> Option<[f64; 2]> {
     Some([meters_to_pixel_length(width_meters / 2.0), meters_to_pixel_length(depth_meters / 2.0)])
 }
 
+/// True for classes whose placed footprint is a saved-length beam
+/// (the `adaptive_beam_specs` table behind `footprint_for_instance`).
+/// Collectors only then read an instance's saved length property.
+pub fn is_adaptive_beam_type(type_path: &str) -> bool {
+    tables().adaptive_beam_specs.contains_key(short_class_name(type_path))
+}
+
 /// sav_map_data._footprintForInstance: (yaw, Some(flatPolygon)) for one
 /// placed instance. The polygon is present for adaptive-length Beams
 /// (always) and genuinely tilted instances (when computable).

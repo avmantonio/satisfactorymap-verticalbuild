@@ -83,6 +83,23 @@ pub fn array_structs<'a>(pl: &'a PropList, data: &[u8], name: &[u8]) -> Option<&
     }
 }
 
+/// Each conductor has its own pair of absolute world positions in cm.
+/// Other vectors in the same struct are not world endpoints.
+pub(crate) fn wire_pairs<'a>(
+    pl: &'a PropList,
+    data: &'a [u8],
+) -> impl Iterator<Item = [[f64; 3]; 2]> + 'a {
+    array_structs(pl, data, b"mWireInstances").into_iter().flatten().filter_map(move |entry| {
+        let mut locations = entry.props.iter().filter_map(|p| match &p.value {
+            PropertyValue::Struct(StructValue::Vector(v))
+                if !p.name.wide && p.name.bytes(data) == b"Locations" => Some(*v),
+            _ => None,
+        });
+        let pair = [locations.next()?, locations.next()?];
+        pair.iter().flatten().all(|v| v.is_finite()).then_some(pair)
+    })
+}
+
 /// The InventoryItem "Item" idiom: `item[0] if isinstance(item, (list,
 /// tuple)) else item` -- the item's full path either way (empty when unset).
 pub fn item_path<'a>(pl: &'a PropList, data: &'a [u8], name: &[u8]) -> Option<&'a [u8]> {

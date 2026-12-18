@@ -2,10 +2,13 @@
 
 use super::membership::{admit, Aabb, Admitted, ClippedVertex};
 use super::{
-    json_number, type_label_and_category, visit_source_records, EffectiveRegion, PathState,
-    RecordKind, RegionalError, RegionalRequest, SizeKind, SourceKind, SourceRecord, ADMISSION_LIMIT,
-    HEADER_BYTES, MAGIC, SCHEMA_VERSION,
+    admission_weight, json_number, type_label_and_category, visit_scanned_records,
+    EffectiveRegion, PathGeom, PathState, RecordKind, RegionalError, RegionalRequest, SizeKind,
+    SourceKind, SourceRecord, Uncertainty, ADMISSION_BUDGET, ADMISSION_LIMIT, HEADER_BYTES, MAGIC,
+    SCHEMA_VERSION,
 };
+use crate::mapdata::consts::HYPERTUBE_SEGMENTS;
+use crate::mapdata::geometry::short_class_name;
 use crate::store::SaveStore;
 use serde_json::{json, Map, Value};
 
@@ -14,6 +17,7 @@ pub const MAX_FRAME_BYTES: u32 = 67_108_864;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExtractTrace {
     pub admitted: u32,
+    pub budget_used: u32,
     pub pose_rows_reserved: u32,
     pub fragment_rows_reserved: u32,
     pub vertex_rows_reserved: u32,
@@ -116,7 +120,11 @@ pub fn encode_scene_frame(input: &SceneFrameInput) -> Result<Vec<u8>, RegionalEr
     let v = u32::try_from(input.vertices.len())
         .map_err(|_| RegionalError::resource_exhausted(Some(input.request_id.clone()), false))?;
     if n > ADMISSION_LIMIT {
-        return Err(RegionalError::region_too_large(Some(input.request_id.clone())));
+        return Err(RegionalError::region_too_large(
+            Some(input.request_id.clone()),
+            n,
+            n,
+        ));
     }
     if input.poses.len() != input.occupants.len()
         || input.vertex_flags.len() != input.vertices.len()
@@ -278,6 +286,12 @@ fn encode_top_transform(top: Option<&super::TopTransform>) -> Value {
                 ]),
             );
             o.insert("rotationPresent".into(), json!(t.rotation_present));
+            if t.connected_owners.iter().any(Option::is_some) {
+                o.insert("connectedOwners".into(), json!(t.connected_owners));
+            }
+            if t.passthrough_ends.iter().any(|&b| b) {
+                o.insert("passthroughEnds".into(), json!(t.passthrough_ends));
+            }
             Value::Object(o)
         }
     }
@@ -312,18 +326,37 @@ pub fn extract_from_records(
     if region.disjoint_z {
         return (encode_empty(request, &region, "DISJOINT_Z"), trace);
     }
+    // Supports without serialized mHeight borrow their height from the
+    // connected centreline; repair a clone so the caller's slice is intact.
+    let repaired_holder;
+    let records: &[SourceRecord] = if records.iter().any(is_reserve_support) {
+        let mut v = records.to_vec();
+        repair_absent_support_heights(&mut v);
+        repaired_holder = v;
+        &repaired_holder
+    } else {
+        records
+    };
     let aabb = Aabb::from_bounds(region.min_m, region.max_m);
     let mut count = 0u32;
+    let mut budget = 0u32;
     let mut fragments = 0u32;
     let mut vertices = 0u32;
     for record in records {
         match admit(record, aabb) {
             Ok(Some(row)) => {
                 count = count.saturating_add(1);
-                if count > ADMISSION_LIMIT {
+                budget = budget
+                    .saturating_add(admission_weight(&row.record.type_path, row.record_kind));
+                if count > ADMISSION_LIMIT || budget > ADMISSION_BUDGET {
                     trace.admitted = count;
+                    trace.budget_used = budget;
                     return (
-                        Err(RegionalError::region_too_large(Some(request.request_id.clone()))),
+                        Err(RegionalError::region_too_large(
+                            Some(request.request_id.clone()),
+                            count,
+                            budget,
+                        )),
                         trace,
                     );
                 }
@@ -337,6 +370,7 @@ pub fn extract_from_records(
         }
     }
     trace.admitted = count;
+    trace.budget_used = budget;
     if let Err(err) = encoded_frame_size(0, count, fragments, vertices, Some(&request.request_id)) {
         return (Err(err), trace);
     }
@@ -366,6 +400,166 @@ pub fn extract_from_records(
     }
 }
 
+// Resolve only after admission: a connection never pulls an extra actor into
+// the scene. A dangling or one-sided reference is not evidence of a joint.
+fn link_lift_heads(scan: &super::SaveScan<'_>, rows: &mut [Admitted]) {
+    if !rows.iter().any(|r| r.record.top_transform.is_some()) {
+        return;
+    }
+    let ids: std::collections::HashMap<_, _> = rows.iter().enumerate()
+        .map(|(i, r)| (r.record.id.as_str(), i as u32)).collect();
+    let connected = |name: &str| {
+        let obj = scan.parse_object_by_name(name.as_bytes())?;
+        let peer = super::props::object_ref(&obj.properties, scan.data(), b"mConnectedComponent")?;
+        Some(peer.path_name.to_string(scan.data()))
+    };
+    let mut links = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        if row.record.top_transform.is_none() {
+            continue;
+        }
+        let owners = std::array::from_fn(|end| {
+            let name = format!("{}.ConveyorAny{end}", row.record.id);
+            let peer = connected(&name)?;
+            let (owner, _) = peer.rsplit_once('.')?;
+            let &index = ids.get(owner)?;
+            if index == i as u32 || connected(&peer)? != name {
+                return None;
+            }
+            Some(index)
+        });
+        links.push((i, owners));
+    }
+    for (i, owners) in links {
+        if let Some(top) = &mut rows[i].record.top_transform {
+            top.connected_owners = owners;
+        }
+    }
+}
+
+const PIPE_PATH_CLASSES: [&str; 4] = [
+    "Build_Pipeline_C",
+    "Build_Pipeline_NoIndicator_C",
+    "Build_PipelineMK2_C",
+    "Build_PipelineMK2_NoIndicator_C",
+];
+
+fn is_reserve_support(record: &SourceRecord) -> bool {
+    matches!(
+        short_class_name(&record.type_path),
+        "Build_PipelineSupport_C" | "Build_PipeHyperSupport_C"
+    ) && record
+        .volume
+        .as_ref()
+        .is_some_and(|v| v.class_reserve_length)
+}
+
+/// Centreline vertices of pipe and hypertube path records, split by kind.
+fn support_path_vertices(records: &[SourceRecord]) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
+    let hyper_shorts: Vec<&str> = HYPERTUBE_SEGMENTS
+        .iter()
+        .map(|p| short_class_name(p))
+        .collect();
+    let (mut pipes, mut hypers) = (Vec::new(), Vec::new());
+    for record in records {
+        let PathGeom::Linear(chains) = &record.path else {
+            continue;
+        };
+        let short = short_class_name(&record.type_path);
+        let sink = if PIPE_PATH_CLASSES.contains(&short) {
+            &mut pipes
+        } else if hyper_shorts.contains(&short) {
+            &mut hypers
+        } else {
+            continue;
+        };
+        for chain in chains {
+            for vertex in chain {
+                if vertex.world_m.iter().all(|c| c.is_finite()) {
+                    sink.push(vertex.world_m);
+                }
+            }
+        }
+    }
+    (pipes, hypers)
+}
+
+/// Axis height of a support from its connected centreline: the pipe or
+/// hypertube passes through the support head centre, so the nearest
+/// centreline vertex (within 1 m horizontally) sits at the saved height
+/// above the actor origin. Exact on corpus supports with serialized
+/// `mHeight` (distance 0, dz == mHeight).
+fn derived_support_height_m(position_m: [f64; 3], vertices: &[[f64; 3]]) -> Option<f64> {
+    let mut best: Option<(f64, f64)> = None;
+    for v in vertices {
+        let dx = v[0] - position_m[0];
+        let dy = v[1] - position_m[1];
+        let d = (dx * dx + dy * dy).sqrt();
+        if d <= 1.0 && best.is_none_or(|(bd, _)| d < bd) {
+            best = Some((d, v[2] - position_m[2]));
+        }
+    }
+    match best {
+        Some((_, dz)) if dz.is_finite() && dz > 0.25 => Some(dz),
+        _ => None,
+    }
+}
+
+/// Pipeline and hypertube supports whose `mHeight` was not serialized stay
+/// class-reserve in `classify_volume`. Some saves carry such supports at
+/// real heights (only the connected centreline knows them), so measure the
+/// height from that centreline and stretch the reserve box to match,
+/// keeping its floor. Supports without a nearby centreline stay reserve.
+pub fn repair_absent_support_heights(records: &mut [SourceRecord]) {
+    if !records.iter().any(is_reserve_support) {
+        return;
+    }
+    let (pipes, hypers) = support_path_vertices(records);
+    for record in records.iter_mut() {
+        if !is_reserve_support(record) {
+            continue;
+        }
+        let vertices = match short_class_name(&record.type_path) {
+            "Build_PipelineSupport_C" => &pipes,
+            _ => &hypers,
+        };
+        let Some(h) = derived_support_height_m(record.position_m, vertices) else {
+            continue;
+        };
+        let volume = record.volume.as_mut().expect("reserve support volume");
+        let floor = volume.offset_m[2] - volume.extent_m[2] / 2.0;
+        volume.extent_m[2] = h;
+        volume.offset_m[2] = floor + h / 2.0;
+        volume.class_reserve_length = false;
+    }
+}
+
+fn repair_admitted_support_heights(rows: &mut [Admitted]) {
+    if !rows.iter().any(|r| is_reserve_support(&r.record)) {
+        return;
+    }
+    let mut records: Vec<SourceRecord> = rows.iter().map(|r| r.record.clone()).collect();
+    repair_absent_support_heights(&mut records);
+    for (row, record) in rows.iter_mut().zip(records) {
+        let was_reserve = row
+            .record
+            .volume
+            .as_ref()
+            .is_some_and(|v| v.class_reserve_length);
+        row.record.volume = record.volume;
+        if was_reserve
+            && row
+                .record
+                .volume
+                .as_ref()
+                .is_some_and(|v| !v.class_reserve_length)
+        {
+            row.uncertainty
+                .retain(|u| !matches!(u, Uncertainty::ClassReserveLength));
+        }
+    }
+}
+
 fn extract_store(
     store: &SaveStore,
     request: &RegionalRequest,
@@ -378,30 +572,42 @@ fn extract_store(
     let aabb = Aabb::from_bounds(region.min_m, region.max_m);
     let mut trace = ExtractTrace::default();
     let mut count = 0u32;
+    let mut budget = 0u32;
     let mut fragments = 0u32;
     let mut vertices = 0u32;
-    visit_source_records(store, &request.request_id, |record| {
+    let scan = super::SaveScan::new(store);
+    visit_scanned_records(store, &scan, &request.request_id, |record| {
         if let Some(row) = admit(&record, aabb)? {
             count = count.saturating_add(1);
-            if count > ADMISSION_LIMIT {
-                return Err(RegionalError::region_too_large(Some(request.request_id.clone())));
+            budget =
+                budget.saturating_add(admission_weight(&row.record.type_path, row.record_kind));
+            if count > ADMISSION_LIMIT || budget > ADMISSION_BUDGET {
+                return Err(RegionalError::region_too_large(
+                    Some(request.request_id.clone()),
+                    count,
+                    budget,
+                ));
             }
             add_path_counts(&row, &mut fragments, &mut vertices, &request.request_id)?;
         }
         Ok(())
     })?;
     trace.admitted = count;
+    trace.budget_used = budget;
     encoded_frame_size(0, count, fragments, vertices, Some(&request.request_id))?;
     let mut admitted = Vec::new();
     admitted
         .try_reserve(count as usize)
         .map_err(|_| RegionalError::resource_exhausted(Some(request.request_id.clone()), false))?;
-    visit_source_records(store, &request.request_id, |record| {
+    visit_scanned_records(store, &scan, &request.request_id, |record| {
         if let Some(row) = admit(&record, aabb)? {
             admitted.push(row);
         }
         Ok(())
     })?;
+    link_lift_heads(&scan, &mut admitted);
+    repair_admitted_support_heights(&mut admitted);
+    drop(scan);
     let (frame, rows) = encode_admitted(request, &region, &admitted)?;
     trace.pose_rows_reserved = rows.0;
     trace.fragment_rows_reserved = rows.1;

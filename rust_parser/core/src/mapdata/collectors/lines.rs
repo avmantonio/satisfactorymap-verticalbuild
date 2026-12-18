@@ -13,7 +13,6 @@ use crate::mapdata::jsonval::jnum;
 use crate::mapdata::names::readable_label;
 use crate::mapdata::props;
 use crate::mapdata::scan::SaveScan;
-use crate::store::*;
 use serde_json::{json, Value};
 
 fn flat_points_value(flat: Vec<f64>) -> Value {
@@ -141,58 +140,28 @@ fn collect_power_lines(scan: &SaveScan) -> Value {
         gamedata::get().type_paths.power_line.iter().map(String::as_str).collect();
     let mut polylines: Vec<Value> = Vec::new();
     let mut ids: Vec<Value> = Vec::new();
-    for (actor_slot, object_slot) in scan.actors_of_type(&power_line_paths) {
+    let mut connection_count = 0;
+    for (_, object_slot) in scan.actors_of_type(&power_line_paths) {
         let Some(object_slot) = object_slot else { continue };
         let Some(object) = scan.parse_object(object_slot) else { continue };
-        let actor = scan.actor(actor_slot);
-        // wireInstances[0][0]: the FIRST array entry's inner props, scanned
-        // for every "Locations" (name, Vector) pair.
-        let Some(entries) = props::array_structs(&object.properties, data, b"mWireInstances")
-        else {
-            continue;
-        };
-        let Some(first) = entries.first() else { continue };
-        let mut locations: Vec<[f64; 3]> = Vec::new();
-        for prop in &first.props {
-            if prop.name.wide || prop.name.bytes(data) != b"Locations" {
-                continue;
+        // Adjacent spans share one editable actor. Never join the two
+        // conductors across a tower or route them through the wire pivot.
+        for (i, ends) in props::wire_pairs(&object.properties, data).enumerate() {
+            if i == 0 {
+                connection_count += 1;
             }
-            let PropertyValue::Struct(StructValue::Vector(destination)) = &prop.value else {
-                continue;
-            };
-            locations.push(*destination);
+            let mut flat = Vec::with_capacity(6);
+            for [x, y, z] in ends {
+                flat.extend(project_xy(x, y).map(jnum));
+                flat.push(jnum(world_z_to_meters(z)));
+            }
+            polylines.push(Value::Array(flat));
+            ids.push(Value::String(props::lossy(
+                scan.header(object_slot).instance_name().bytes(data),
+            )));
         }
-        if locations.is_empty() {
-            continue;
-        }
-        // ONE polyline per wire, threaded through the actor position:
-        // [loc0, actor, loc1] for the normal two-endpoint wire -- identical
-        // segments to the old one-polyline-per-endpoint output, which made
-        // the sidebar count read ~2x the number of wires. Endpoints beyond
-        // the second (never seen in practice) thread back through the actor
-        // so every drawn segment still has the actor at one end.
-        let src = [actor.position[0] as f64, actor.position[1] as f64, actor.position[2] as f64];
-        let mut flat: Vec<Value> = Vec::new();
-        let push_point = |flat: &mut Vec<Value>, p: &[f64; 3]| {
-            let [x, y] = project_xy(p[0], p[1]);
-            flat.push(jnum(x));
-            flat.push(jnum(y));
-            flat.push(jnum(world_z_to_meters(p[2])));
-        };
-        push_point(&mut flat, &locations[0]);
-        for location in &locations[1..] {
-            push_point(&mut flat, &src);
-            push_point(&mut flat, location);
-        }
-        if locations.len() == 1 {
-            push_point(&mut flat, &src);
-        }
-        polylines.push(Value::Array(flat));
-        ids.push(Value::String(props::lossy(
-            scan.header(object_slot).instance_name().bytes(data),
-        )));
     }
-    json!({"polylines": polylines, "ids": ids, "pointStride": 3})
+    json!({"polylines": polylines, "ids": ids, "pointStride": 3, "connectionCount": connection_count})
 }
 
 /// _LINE_KIND_TYPEPATH + _annotateLineKinds over the "lines" payload step.

@@ -27,14 +27,71 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 pub use wire::{
-    encode_scene_frame, encoded_frame_size, extract_from_records, regional_scene, ExtractTrace,
-    SceneFrameInput, MAX_FRAME_BYTES,
+    encode_scene_frame, encoded_frame_size, extract_from_records, regional_scene,
+    repair_absent_support_heights, ExtractTrace, SceneFrameInput, MAX_FRAME_BYTES,
 };
 
-pub const ADMISSION_LIMIT: u32 = 8_000;
+pub const ADMISSION_LIMIT: u32 = 24_000;
+pub const ADMISSION_BUDGET: u32 = 24_000;
+pub const WEIGHT_STRUCTURAL: u32 = 1;
+pub const WEIGHT_LOGISTICS: u32 = 3;
+pub const WEIGHT_MACHINERY: u32 = 6;
 pub const MAGIC: &[u8; 8] = b"SMREG3D\0";
 pub const SCHEMA_VERSION: u32 = 1;
 pub const HEADER_BYTES: u32 = 128;
+
+/// Complexity weight for regional 3D admission.
+/// Simple structural pieces cost 1 (up to 24,000), logistics/paths/unknown
+/// cost 3 (up to 8,000), and heavy GLB machinery costs 6 (up to 4,000).
+pub fn admission_weight(type_path: &str, record_kind: RecordKind) -> u32 {
+    let category = categorize_type_path(type_path);
+    let sub = categorize_subcategory(type_path);
+    if matches!(category, "Foundation" | "Walls") {
+        return WEIGHT_STRUCTURAL;
+    }
+    if matches!(
+        (category, sub),
+        (
+            "Organisation",
+            Some(
+                "Roofs"
+                    | "Pillars"
+                    | "Beams"
+                    | "Frames"
+                    | "Walkways"
+                    | "Catwalks"
+                    | "Attachments"
+                    | "Signs"
+                    | "Lights"
+            )
+        ) | ("Power", Some("Power Poles" | "Wall Power Poles"))
+            | ("Logistics", Some("Conveyor Poles" | "Pipe Supports"))
+    ) {
+        return WEIGHT_STRUCTURAL;
+    }
+    if record_kind == RecordKind::Path {
+        return WEIGHT_LOGISTICS;
+    }
+    if matches!(
+        (category, sub),
+        (
+            "Production",
+            Some("Manufacturers" | "Smelters" | "Miners" | "Oil Production")
+        ) | ("Power", Some("Generators"))
+            | (
+                "Logistics",
+                Some("Conveyor Lifts" | "Trains" | "Vehicles" | "Portal" | "Elevators")
+            )
+            | (
+                "Special",
+                Some("AWESOME Shop" | "Blueprint Designers" | "Progression" | "The HUB")
+            )
+            | ("Organisation", Some("Towers"))
+    ) {
+        return WEIGHT_MACHINERY;
+    }
+    WEIGHT_LOGISTICS
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -104,14 +161,18 @@ impl RegionalError {
         )
     }
 
-    pub fn region_too_large(request_id: Option<String>) -> Self {
+    pub fn region_too_large(request_id: Option<String>, count: u32, budget: u32) -> Self {
         let mut details = Map::new();
         details.insert("limit".into(), json!(ADMISSION_LIMIT));
-        details.insert("count".into(), json!(ADMISSION_LIMIT as i64 + 1));
+        details.insert("count".into(), json!(count));
         details.insert("countKind".into(), json!("minimum"));
+        details.insert("budgetLimit".into(), json!(ADMISSION_BUDGET));
+        details.insert("budget".into(), json!(budget));
         Self::new(
             RegionalErrorCode::RegionTooLarge,
-            "Region exceeds 8000 occupants",
+            format!(
+                "Region exceeds 3D complexity budget ({ADMISSION_BUDGET} units; up to {ADMISSION_LIMIT} occupants)"
+            ),
             request_id,
             details,
         )
@@ -349,6 +410,10 @@ pub struct TopTransform {
     pub translation_m: [f64; 3],
     pub rotation: [f64; 4],
     pub rotation_present: bool,
+    /// Admitted peer indices for ConveyorAny0 (actor) and ConveyorAny1 (remote).
+    pub connected_owners: [Option<u32>; 2],
+    /// Whether ConveyorAny0 (actor) / ConveyorAny1 (remote) snaps to a floor hole.
+    pub passthrough_ends: [bool; 2],
 }
 
 /// Relative `mTopTransform.Rotation`. Omitted serializes as Unreal identity
@@ -620,6 +685,24 @@ pub fn type_label_and_category(type_path: &str) -> (String, String, Option<Strin
     (label, category, subcategory)
 }
 
+/// Saved beam length in centimetres. Lightweight instances carry
+/// `BeamLength` in their data property; actor beams (blueprint-placed
+/// structural beams in real saves, e.g. TotalXclipse) carry `mLength`
+/// instead and no `BeamLength` at all. The `mLength` fallback is gated
+/// to adaptive beam classes so an unrelated `mLength` property on some
+/// other buildable is never misread as a beam length.
+fn beam_length_cm(type_path: &str, props_list: &PropList, data: &[u8]) -> Option<f64> {
+    if let Some(v) = props::float(props_list, data, b"BeamLength") {
+        return Some(v);
+    }
+    let entry = gamedata::get().buildings.get(short_class_name(type_path))?;
+    if is_adaptive_beam(entry) {
+        props::float(props_list, data, b"mLength")
+    } else {
+        None
+    }
+}
+
 pub fn classify_volume(
     type_path: &str,
     beam_length_cm: Option<f64>,
@@ -639,7 +722,7 @@ pub fn classify_volume(
         if let Some(len_cm) = beam_length_cm {
             if len_cm.is_finite() && len_cm > 0.0 {
                 let length_m = len_cm / 100.0;
-                let axis = longest_axis(extent);
+                let axis = adaptive_length_axis(entry);
                 let min_axis = offset[axis] - extent[axis] / 2.0;
                 extent[axis] = length_m;
                 let mut offset = offset;
@@ -689,14 +772,17 @@ pub fn classify_volume(
 pub fn is_adjustable_pole_class(short_class: &str) -> bool {
     matches!(
         short_class,
-        "Build_PipelineSupport_C" | "Build_ConveyorPole_C"
+        "Build_PipelineSupport_C" | "Build_ConveyorPole_C" | "Build_PipeHyperSupport_C"
     )
 }
 
 /// Stretch curated/docs Z clearance to the saved pole height (cm → m), keeping
 /// the floor (`offset.z - extent.z/2`). This changes the world AABB used for
 /// regional intersection and the 8000 occupant cap. Missing/non-positive
-/// height keeps the class box and marks `class_reserve_length`.
+/// height keeps the class box and marks `class_reserve_length` — except for
+/// conveyor poles: the save writer omits `mHeight` at the authored 1 m
+/// default (serialized heights in real saves are only 300/500/700 cm), so
+/// absence there means the class box height is the saved height.
 fn apply_adjustable_pole_height(
     short_class: &str,
     offset: [f64; 3],
@@ -729,11 +815,16 @@ fn apply_adjustable_pole_height(
             }
         }
     }
+    // Conveyor poles: absent mHeight is the authored 1 m default (see the
+    // doc comment above), so the class box is the saved volume. Pipeline
+    // and hypertube supports always serialize mHeight, so absence there
+    // stays reserve-only.
+    let class_reserve_length = short_class != "Build_ConveyorPole_C";
     Some(LocalVolume {
         size_kind: SizeKind::ClearanceReserve,
         extent_m: extent,
         offset_m: offset,
-        class_reserve_length: true,
+        class_reserve_length,
     })
 }
 
@@ -766,14 +857,63 @@ fn is_adaptive_beam(entry: &Value) -> bool {
     matches!(entry.get("clearance"), Some(Value::Array(boxes)) if !boxes.is_empty())
 }
 
-fn longest_axis(extent: [f64; 3]) -> usize {
-    let mut axis = 0usize;
-    for i in 1..3 {
-        if extent[i] > extent[axis] {
-            axis = i;
+/// Actor axis carrying an adaptive beam's saved length.
+///
+/// Docs clearance boxes for beams are authored along local Z
+/// (`min.z = 0`, `max.z = DefaultLength`) and rotated into actor space
+/// (rotation (0.5, 0.5, 0.5, 0.5) maps local Z onto actor X). Derive the
+/// actor axis from that rotation: for the 1 m-default beams the class box
+/// is 1.0 x 0.8 x 1.0 m, so picking the longest extent lands the saved
+/// length on Z (the 1.0000006 m cross-section height) and the beam
+/// renders as a 1 m stub inside a vertical tower envelope. Falls back to
+/// actor X, the beam convention shared with the 2D footprint silhouette.
+fn adaptive_length_axis(entry: &Value) -> usize {
+    let default_len = entry
+        .get("adaptiveLength")
+        .and_then(|a| a.get("DefaultLength"))
+        .and_then(Value::as_f64);
+    let Some(Value::Array(boxes)) = entry.get("clearance") else {
+        return 0;
+    };
+    let Some(default_len) = default_len.filter(|v| v.is_finite() && *v > 0.0) else {
+        return 0;
+    };
+    let tol = (default_len * 0.01).max(1.0);
+    for b in boxes {
+        let (Some(min), Some(max)) = (json_vec3(b.get("min")), json_vec3(b.get("max"))) else {
+            continue;
+        };
+        // Raw length axis: spans ~DefaultLength starting at 0 (the
+        // centred cross-section axes span ±half and never qualify).
+        let raw = (0..3).find(|&i| {
+            let lo = min[i].min(max[i]);
+            let hi = min[i].max(max[i]);
+            (hi - lo - default_len).abs() <= tol && lo.abs() <= tol
+        });
+        let Some(raw) = raw else { continue };
+        let quat = b
+            .get("rotation")
+            .and_then(|rot| {
+                normalize_quat([
+                    rot.get("x").and_then(Value::as_f64)?,
+                    rot.get("y").and_then(Value::as_f64)?,
+                    rot.get("z").and_then(Value::as_f64)?,
+                    rot.get("w").and_then(Value::as_f64)?,
+                ])
+            })
+            .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+        let mut unit = [0.0, 0.0, 0.0];
+        unit[raw] = 1.0;
+        let rotated = rotate_vector_by_quaternion(quat, unit);
+        let mut axis = 0usize;
+        for i in 1..3 {
+            if rotated[i].abs() > rotated[axis].abs() {
+                axis = i;
+            }
         }
+        return axis;
     }
-    axis
+    0
 }
 
 fn clearance_union_m(entry: &Value) -> Option<([f64; 3], [f64; 3])> {
@@ -831,11 +971,29 @@ fn clearance_array_union_m(boxes_value: &Value) -> Option<([f64; 3], [f64; 3])> 
 }
 
 fn oriented_clearance_aabb(b: &Value) -> Option<([f64; 3], [f64; 3])> {
-    let min = json_vec3(b.get("min"))?;
-    let max = json_vec3(b.get("max"))?;
-    if (0..3).any(|i| !min[i].is_finite() || !max[i].is_finite() || min[i] > max[i]) {
+    let mut min = json_vec3(b.get("min"))?;
+    let mut max = json_vec3(b.get("max"))?;
+    if (0..3).any(|i| !min[i].is_finite() || !max[i].is_finite()) {
         return None;
     }
+    // Docs stores some boxes as unordered corners (e.g. the stackable
+    // conveyor pole Min=(50,100,0) Max=(-50,-100,200), the railroad end
+    // stop Y-inverted). The corner set is the box; order min/max per axis.
+    for i in 0..3 {
+        if min[i] > max[i] {
+            std::mem::swap(&mut min[i], &mut max[i]);
+        }
+    }
+    let scale = match b.get("scale") {
+        Some(s) => {
+            let v = json_vec3(Some(s))?;
+            if !finite_vec3(v) {
+                return None;
+            }
+            v
+        }
+        None => [1.0, 1.0, 1.0],
+    };
     let quat = match b.get("rotation") {
         Some(rot) => {
             let q = [
@@ -848,12 +1006,28 @@ fn oriented_clearance_aabb(b: &Value) -> Option<([f64; 3], [f64; 3])> {
         }
         None => [0.0, 0.0, 0.0, 1.0],
     };
+    let translation = match b.get("translation") {
+        Some(t) => {
+            let v = json_vec3(Some(t))?;
+            if !finite_vec3(v) {
+                return None;
+            }
+            v
+        }
+        None => [0.0, 0.0, 0.0],
+    };
     let mut out_min = [f64::INFINITY; 3];
     let mut out_max = [f64::NEG_INFINITY; 3];
     for &x in &[min[0], max[0]] {
         for &y in &[min[1], max[1]] {
             for &z in &[min[2], max[2]] {
-                let p = rotate_vector_by_quaternion(quat, [x, y, z]);
+                let scaled = [x * scale[0], y * scale[1], z * scale[2]];
+                let rotated = rotate_vector_by_quaternion(quat, scaled);
+                let p = [
+                    rotated[0] + translation[0],
+                    rotated[1] + translation[1],
+                    rotated[2] + translation[2],
+                ];
                 for i in 0..3 {
                     out_min[i] = out_min[i].min(p[i]);
                     out_max[i] = out_max[i].max(p[i]);
@@ -878,6 +1052,15 @@ fn json_vec3(value: Option<&Value>) -> Option<[f64; 3]> {
 
 pub fn is_ladder_class(short_class: &str) -> bool {
     short_class == "Build_Ladder_C"
+}
+
+pub fn is_floor_hole_class(short_class: &str) -> bool {
+    matches!(
+        short_class,
+        "Build_FoundationPassthrough_Lift_C"
+            | "Build_FoundationPassthrough_Pipe_C"
+            | "Build_FoundationPassthrough_Hypertube_C"
+    )
 }
 
 /// Visual-only ladder height. `num_segments` is saved `mNumSegments`;
@@ -916,6 +1099,17 @@ fn class_mesh_height_cm(short_class: &str) -> Option<f64> {
 fn read_ladder_height(type_path: &str, props: &PropList, data: &[u8]) -> Option<f64> {
     let cls = short_class_name(type_path);
     assemble_ladder_height_m(cls, props::int(props, data, b"mNumSegments"), class_mesh_height_cm(cls))
+}
+
+/// Visual-only floor-hole thickness in metres (`mSnappedBuildingThickness` cm → m).
+/// Non-passthrough classes and missing/non-positive values yield None.
+fn read_passthrough_thickness_m(type_path: &str, props: &PropList, data: &[u8]) -> Option<f64> {
+    if !is_floor_hole_class(short_class_name(type_path)) {
+        return None;
+    }
+    let cm = props::float(props, data, b"mSnappedBuildingThickness")?;
+    let m = cm / 100.0;
+    (m.is_finite() && m > 0.0).then_some(m)
 }
 
 /// Saved adjustable-pole height in centimetres (`mHeight`). Non-pole classes
@@ -976,7 +1170,21 @@ pub fn assemble_top_transform(
         ],
         rotation,
         rotation_present,
+        connected_owners: [None; 2],
+        passthrough_ends: [false; 2],
     })
+}
+
+fn read_passthrough_ends(props: &PropList, data: &[u8]) -> [bool; 2] {
+    let Some(PropertyValue::Array(ArrayValue::Refs(refs))) =
+        find_prop(props, data, b"mSnappedPassthroughs")
+    else {
+        return [false; 2];
+    };
+    [
+        refs.first().is_some_and(|r| !r.path_name.bytes(data).is_empty()),
+        refs.get(1).is_some_and(|r| !r.path_name.bytes(data).is_empty()),
+    ]
 }
 
 fn read_top_transform(type_path: &str, props: &PropList, data: &[u8]) -> Option<TopTransform> {
@@ -994,15 +1202,25 @@ fn read_top_transform(type_path: &str, props: &PropList, data: &[u8]) -> Option<
         Some(PropertyValue::Struct(StructValue::Quat(q))) => RelativeRotation::Present(*q),
         Some(_) => return None,
     };
-    assemble_top_transform(cls, translation, rotation)
+    let mut top = assemble_top_transform(cls, translation, rotation)?;
+    top.passthrough_ends = read_passthrough_ends(props, data);
+    Some(top)
 }
 
 pub fn visit_source_records(
     store: &SaveStore,
     request_id: &str,
+    visit: impl FnMut(SourceRecord) -> Result<(), RegionalError>,
+) -> Result<(), RegionalError> {
+    visit_scanned_records(store, &SaveScan::new(store), request_id, visit)
+}
+
+fn visit_scanned_records(
+    store: &SaveStore,
+    scan: &SaveScan<'_>,
+    request_id: &str,
     mut visit: impl FnMut(SourceRecord) -> Result<(), RegionalError>,
 ) -> Result<(), RegionalError> {
-    let scan = SaveScan::new(store);
     let data = scan.data();
     for (li, level) in store.levels.iter().enumerate() {
         for (oi, header) in level.headers.iter().enumerate() {
@@ -1035,7 +1253,8 @@ pub fn visit_source_records(
             ];
             let scale = scale_is_known(scale_src).then_some(scale_src);
             let object = scan.parse_object((li, oi));
-            let beam_length = object.as_ref().and_then(|o| props::float(&o.properties, data, b"BeamLength"));
+            let beam_length =
+                object.as_ref().and_then(|o| beam_length_cm(&type_path, &o.properties, data));
             let pole_height = object
                 .as_ref()
                 .and_then(|o| read_pole_height_cm(&type_path, &o.properties, data));
@@ -1043,9 +1262,10 @@ pub fn visit_source_records(
             let top_transform = object
                 .as_ref()
                 .and_then(|o| read_top_transform(&type_path, &o.properties, data));
-            let height_m = object
-                .as_ref()
-                .and_then(|o| read_ladder_height(&type_path, &o.properties, data));
+            let height_m = object.as_ref().and_then(|o| {
+                read_ladder_height(&type_path, &o.properties, data)
+                    .or_else(|| read_passthrough_thickness_m(&type_path, &o.properties, data))
+            });
             let path = if is_path_capable(&type_path) {
                 match object.as_ref() {
                     Some(object) => read_path_geom(
@@ -1101,7 +1321,7 @@ pub fn visit_source_records(
                     let beam_length = instance
                         .data_property
                         .as_ref()
-                        .and_then(|pl| props::float(pl, data, b"BeamLength"));
+                        .and_then(|pl| beam_length_cm(&type_path, pl, data));
                     let pole_height = instance
                         .data_property
                         .as_ref()
@@ -1111,10 +1331,27 @@ pub fn visit_source_records(
                         .data_property
                         .as_ref()
                         .and_then(|pl| read_top_transform(&type_path, pl, data));
-                    let height_m = instance
-                        .data_property
-                        .as_ref()
-                        .and_then(|pl| read_ladder_height(&type_path, pl, data));
+                    let height_m = instance.data_property.as_ref().and_then(|pl| {
+                        read_ladder_height(&type_path, pl, data)
+                            .or_else(|| read_passthrough_thickness_m(&type_path, pl, data))
+                    });
+                    // Path-capable lightweights must attempt the same centroid
+                    // read as actors. Missing TypeSpecificData / samples →
+                    // Unavailable (path row + marker), never forced NotPath.
+                    let empty_props = PropList::default();
+                    let path = if is_path_capable(&type_path) {
+                        let pl = instance.data_property.as_ref().unwrap_or(&empty_props);
+                        read_path_geom_from_props(
+                            pl,
+                            data,
+                            &type_path,
+                            position_m,
+                            quaternion,
+                            scale,
+                        )
+                    } else {
+                        PathGeom::NotPath
+                    };
                     visit(SourceRecord {
                         id,
                         type_path: type_path.clone(),
@@ -1123,7 +1360,7 @@ pub fn visit_source_records(
                         quaternion,
                         scale,
                         volume,
-                        path: PathGeom::NotPath,
+                        path,
                         top_transform,
                         height_m,
                     })?;
@@ -1142,8 +1379,28 @@ fn read_path_geom(
     quaternion: Option<[f64; 4]>,
     scale: Option<[f64; 3]>,
 ) -> PathGeom {
+    read_path_geom_from_props(
+        &object.properties,
+        data,
+        type_path,
+        position_m,
+        quaternion,
+        scale,
+    )
+}
+
+/// Read path geometry from a property list (actor props or lightweight
+/// `data_property`). Missing / short samples → [`PathGeom::Unavailable`].
+pub fn read_path_geom_from_props(
+    props: &PropList,
+    data: &[u8],
+    type_path: &str,
+    position_m: [f64; 3],
+    quaternion: Option<[f64; 4]>,
+    scale: Option<[f64; 3]>,
+) -> PathGeom {
     if POWER_LINES.contains(&type_path) {
-        return read_cable_path(object, data);
+        return read_cable_path_from_props(props, data);
     }
     let Some(quat) = quaternion.and_then(normalize_quat) else {
         return PathGeom::Unavailable;
@@ -1156,8 +1413,7 @@ fn read_path_geom(
     } else {
         b"mSplineData"
     };
-    let Some(PropertyValue::Array(ArrayValue::Structs(points))) = find_prop(&object.properties, data, prop)
-    else {
+    let Some(PropertyValue::Array(ArrayValue::Structs(points))) = find_prop(props, data, prop) else {
         return PathGeom::Unavailable;
     };
     let mut chains: Vec<Vec<PathVertex>> = Vec::new();
@@ -1179,7 +1435,11 @@ fn read_path_geom(
                 let leave = vector_prop(point, data, b"LeaveTangent")
                     .filter(|t| finite_vec3(*t))
                     .map(|t| transform_tangent(quat, scale, t));
-                current.push(PathVertex { world_m, arrive_m: arrive, leave_m: leave });
+                current.push(PathVertex {
+                    world_m,
+                    arrive_m: arrive,
+                    leave_m: leave,
+                });
             }
             _ => {
                 if !current.is_empty() {
@@ -1199,35 +1459,23 @@ fn read_path_geom(
     }
 }
 
-fn read_cable_path(object: &Object, data: &[u8]) -> PathGeom {
-    let Some(entries) = props::array_structs(&object.properties, data, b"mWireInstances") else {
-        return PathGeom::Unavailable;
-    };
-    let Some(first) = entries.first() else {
-        return PathGeom::Unavailable;
-    };
-    let mut locations: Vec<[f64; 3]> = Vec::new();
-    for prop in &first.props {
-        if prop.name.wide || prop.name.bytes(data) != b"Locations" {
-            continue;
-        }
-        let PropertyValue::Struct(StructValue::Vector(destination)) = &prop.value else {
-            continue;
-        };
-        if finite_vec3(*destination) {
-            locations.push([destination[0] / 100.0, destination[1] / 100.0, destination[2] / 100.0]);
-        } else if !locations.is_empty() {
-            break;
-        }
-    }
-    if locations.len() < 2 {
-        return PathGeom::Unavailable;
-    }
-    let chain = locations
-        .into_iter()
-        .map(|world_m| PathVertex { world_m, arrive_m: None, leave_m: None })
+fn read_cable_path_from_props(props: &PropList, data: &[u8]) -> PathGeom {
+    let chains: Vec<_> = props::wire_pairs(props, data)
+        .map(|pair| {
+            pair.into_iter()
+                .map(|cm| PathVertex {
+                    world_m: cm.map(|v| v / 100.0),
+                    arrive_m: None,
+                    leave_m: None,
+                })
+                .collect()
+        })
         .collect();
-    PathGeom::Linear(vec![chain])
+    if chains.is_empty() {
+        PathGeom::Unavailable
+    } else {
+        PathGeom::Linear(chains)
+    }
 }
 
 pub fn json_number(x: f64) -> Value {
@@ -1235,5 +1483,108 @@ pub fn json_number(x: f64) -> Value {
         json!(x as i64)
     } else {
         json!(x)
+    }
+}
+
+#[cfg(test)]
+mod clearance_transform_tests {
+    use super::*;
+
+    #[test]
+    fn clearance_applies_translation_rotation_and_scale() {
+        // Industrial Storage Container: [-250,-550,-400]..[250,550,400] + Z=+400 cm
+        let mk2 = json!([{
+            "min": { "x": -250.0, "y": -550.0, "z": -400.0 },
+            "max": { "x": 250.0, "y": 550.0, "z": 400.0 },
+            "translation": { "x": 0.0, "y": 0.0, "z": 400.0 }
+        }]);
+        let (off, ext) = clearance_array_union_m(&mk2).unwrap();
+        assert!((off[0] - 0.0).abs() < 1e-9);
+        assert!((off[1] - 0.0).abs() < 1e-9);
+        assert!((off[2] - 4.0).abs() < 1e-9);
+        assert!((ext[0] - 5.0).abs() < 1e-9);
+        assert!((ext[1] - 11.0).abs() < 1e-9);
+        assert!((ext[2] - 8.0).abs() < 1e-9);
+
+        // Rotation (+90° about Z) followed by translation: scale -> rotate -> translate.
+        // Local X=[0,200], Y=[-50,50], Z=[0,100] -> rotated X=[-50,50], Y=[0,200], Z=[0,100]
+        // + translation (100, 300, 50) -> X=[50,150], Y=[300,500], Z=[50,150].
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        let rot_trans = json!([{
+            "min": { "x": 0.0, "y": -50.0, "z": 0.0 },
+            "max": { "x": 200.0, "y": 50.0, "z": 100.0 },
+            "rotation": { "x": 0.0, "y": 0.0, "z": s, "w": s },
+            "translation": { "x": 100.0, "y": 300.0, "z": 50.0 }
+        }]);
+        let (off, ext) = clearance_array_union_m(&rot_trans).unwrap();
+        assert!((off[0] - 1.0).abs() < 1e-9);
+        assert!((off[1] - 4.0).abs() < 1e-9);
+        assert!((off[2] - 1.0).abs() < 1e-9);
+        assert!((ext[0] - 1.0).abs() < 1e-9);
+        assert!((ext[1] - 2.0).abs() < 1e-9);
+        assert!((ext[2] - 1.0).abs() < 1e-9);
+
+        // Zero-Z scale on a secondary box (e.g. Build_MinerMk2_C box 3) flattens it at Z=1750 cm.
+        let with_zero_scale = json!([
+            {
+                "min": { "x": -300.0, "y": -700.0, "z": 0.0 },
+                "max": { "x": 300.0, "y": 300.0, "z": 1350.0 },
+                "translation": { "x": 0.0, "y": 200.0, "z": 400.0 }
+            },
+            {
+                "min": { "x": -30.0, "y": -30.0, "z": 0.0 },
+                "max": { "x": 30.0, "y": 30.0, "z": 100.0 },
+                "scale": { "x": 1.0, "y": 1.0, "z": 0.0 },
+                "translation": { "x": 135.0, "y": 24.0, "z": 1750.0 }
+            }
+        ]);
+        let (off, ext) = clearance_array_union_m(&with_zero_scale).unwrap();
+        // Union Z is [400, 1750] cm -> extent 13.5 m, offset 10.75 m.
+        assert!((ext[2] - 13.5).abs() < 1e-9);
+        assert!((off[2] - 10.75).abs() < 1e-9);
+    }
+
+    #[test]
+    fn beam_length_reads_beamlength_then_actor_mlength_for_adaptive_beams() {
+        use crate::reader::StrRef;
+
+        fn float_prop(data: &mut Vec<u8>, name: &str, value: f32) -> Property {
+            let off = data.len();
+            data.extend_from_slice(name.as_bytes());
+            Property {
+                name: StrRef {
+                    off,
+                    len: name.len() as u32,
+                    wide: false,
+                },
+                value: PropertyValue::Float(value),
+                meta: Vec::new(),
+            }
+        }
+        let beam_tp = "/Game/FactoryGame/Buildable/Build_Beam.Build_Beam_C";
+        let other_tp = "/Game/FactoryGame/Buildable/Factory/StorageContainerMk1/Build_StorageContainerMk1.Build_StorageContainerMk1_C";
+
+        // Actor beams carry only mLength (cm): adaptive classes read it.
+        let mut data = Vec::new();
+        let pl = PropList {
+            props: vec![float_prop(&mut data, "mLength", 1131.37)],
+        };
+        assert_eq!(beam_length_cm(beam_tp, &pl, &data), Some(1131.37f32 as f64));
+        // Non-adaptive classes never misread an unrelated mLength.
+        assert_eq!(beam_length_cm(other_tp, &pl, &data), None);
+
+        // BeamLength (lightweight data) wins when both are present.
+        let mut data = Vec::new();
+        let pl = PropList {
+            props: vec![
+                float_prop(&mut data, "BeamLength", 800.0),
+                float_prop(&mut data, "mLength", 1131.37),
+            ],
+        };
+        assert_eq!(beam_length_cm(beam_tp, &pl, &data), Some(800.0));
+
+        // Neither property: no length (class-reserve path downstream).
+        let pl = PropList { props: vec![] };
+        assert_eq!(beam_length_cm(beam_tp, &pl, &[]), None);
     }
 }

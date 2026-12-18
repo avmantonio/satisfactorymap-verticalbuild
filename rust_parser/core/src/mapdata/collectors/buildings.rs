@@ -6,7 +6,8 @@
 use crate::mapdata::categories::{categorize_subcategory, categorize_type_path, is_hidden_class};
 use crate::mapdata::consts::*;
 use crate::mapdata::geometry::{
-    footprint_for_instance, footprint_pixels, height_extent_meters, project_xy, world_z_to_meters,
+    footprint_for_instance, footprint_pixels, height_extent_meters, is_adaptive_beam_type, project_xy,
+    world_z_to_meters,
 };
 use crate::mapdata::jsonval::{jnum, py_hypot};
 use crate::mapdata::names::readable_label;
@@ -41,9 +42,29 @@ pub(crate) fn find_lightweight_buildable_groups<'s>(
 /// property is absent or the instance carries no data property at all.
 /// (Python `if not lightweightDataProperty` only fires on None -- the
 /// converted (properties, propertyTypes) tuple is always truthy.)
-fn lightweight_beam_length_cm(instance: &LightweightInstance, data: &[u8]) -> Option<f64> {
+fn lightweight_beam_length_cm(
+    instance: &LightweightInstance,
+    data: &[u8],
+    type_path: &str,
+) -> Option<f64> {
     let pl = instance.data_property.as_ref()?;
-    props::float(pl, data, b"BeamLength")
+    beam_length_from_props(pl, data, type_path)
+}
+
+/// Saved beam length in centimetres off one instance's properties.
+/// Lightweight data carries `BeamLength`; actor beams (blueprint-placed
+/// structural beams in real saves) carry `mLength` instead and none of
+/// `BeamLength`. The `mLength` fallback is gated to adaptive beam
+/// classes so an unrelated `mLength` is never misread.
+fn beam_length_from_props(pl: &PropList, data: &[u8], type_path: &str) -> Option<f64> {
+    if let Some(v) = props::float(pl, data, b"BeamLength") {
+        return Some(v);
+    }
+    if is_adaptive_beam_type(type_path) {
+        props::float(pl, data, b"mLength")
+    } else {
+        None
+    }
 }
 
 struct Bucket {
@@ -149,13 +170,22 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
             .or_insert_with(|| new_building_bucket(&type_path));
         for &(_, slot) in seq_headers {
             let actor = scan.actor(slot);
+            // Adaptive beams placed as actors (blueprint saves) store
+            // their length as `mLength` on the actor object; only then
+            // is the extra object parse paid.
+            let beam_length_cm = if is_adaptive_beam_type(&type_path) {
+                scan.parse_object(slot)
+                    .and_then(|o| beam_length_from_props(&o.properties, data, &type_path))
+            } else {
+                None
+            };
             append_building_instance(
                 bucket,
                 &type_path,
                 f4(actor.rotation),
                 f3(actor.position),
                 props::lossy(actor.instance_name.bytes(data)),
-                None,
+                beam_length_cm,
             );
         }
     }
@@ -181,7 +211,7 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
                 instance.rotation,
                 instance.position,
                 format!("LightweightBuildable:{}:{}", type_path, idx),
-                lightweight_beam_length_cm(instance, data),
+                lightweight_beam_length_cm(instance, data, &type_path),
             );
         }
     }

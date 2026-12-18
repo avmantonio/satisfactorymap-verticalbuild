@@ -59,7 +59,18 @@ pub fn admit(record: &SourceRecord, region: Aabb) -> Result<Option<Admitted>, su
         PathGeom::Unavailable => (PathState::Unavailable, Vec::new()),
         PathGeom::Linear(_) if !scale_known || !quat_known => (PathState::Unavailable, Vec::new()),
         PathGeom::Linear(chains) => {
-            let fragments = clip_chains(chains, region);
+            let curved = matches!(
+                super::short_class_name(&record.type_path).as_bytes(),
+                b"Build_ConveyorBeltMk1_C"
+                    | b"Build_ConveyorBeltMk2_C"
+                    | b"Build_ConveyorBeltMk3_C"
+                    | b"Build_ConveyorBeltMk4_C"
+                    | b"Build_ConveyorBeltMk5_C"
+                    | b"Build_ConveyorBeltMk6_C"
+                    | b"Build_RailroadTrack_C"
+                    | b"Build_RailroadTrackIntegrated_C"
+            );
+            let fragments = clip_chains(chains, region, curved);
             if fragments.is_empty() {
                 return Ok(None);
             }
@@ -171,30 +182,87 @@ pub fn volume_aabb(
     Some(Aabb { min, max })
 }
 
-fn clip_chains(chains: &[Vec<PathVertex>], region: Aabb) -> Vec<ClippedFragment> {
+fn clip_chains(chains: &[Vec<PathVertex>], region: Aabb, belt: bool) -> Vec<ClippedFragment> {
     let mut fragments = Vec::new();
     for chain in chains {
-        clip_polyline(chain, region, &mut fragments);
+        clip_polyline(chain, region, belt, &mut fragments);
     }
     fragments
 }
 
-fn clip_polyline(chain: &[PathVertex], region: Aabb, out: &mut Vec<ClippedFragment>) {
+// UE cubic Hermite, in world metres. Sample before clipping so a bend can
+// enter a selection even when the chord between its endpoints misses it.
+fn belt_samples(a: &PathVertex, b: &PathVertex) -> Vec<PathVertex> {
+    let (Some(u), Some(v)) = (a.leave_m, b.arrive_m) else {
+        return Vec::new();
+    };
+    let d: [f64; 3] = std::array::from_fn(|i| b.world_m[i] - a.world_m[i]);
+    let dot = |p: [f64; 3]| (0..3).map(|i| d[i] * p[i]).sum::<f64>();
+    let len2 = dot(d);
+    if len2 < 1e-10 || dot(u) < 0.0 || dot(v) < 0.0 {
+        return Vec::new();
+    }
+    // Ignore changes in speed on straight spans. Bound subdivision for
+    // malformed saves and reject implausibly long handles.
+    let mut bend = 0.0_f64;
+    for t in [u, v] {
+        let along = dot(t) / len2;
+        let norm2 = t.iter().map(|x| x * x).sum::<f64>();
+        if norm2 > 9.0 * len2 || norm2 < 1e-12 {
+            return Vec::new();
+        }
+        bend = bend.max((norm2 - along * along * len2).max(0.0).sqrt());
+    }
+    let steps = (bend / 0.025).sqrt().ceil().clamp(1.0, 32.0) as usize;
+    (1..steps)
+        .map(|k| {
+            let t = k as f64 / steps as f64;
+            let world_m = std::array::from_fn(|i| {
+                a.world_m[i]
+                    + t * t * (3.0 - 2.0 * t) * d[i]
+                    + t * (1.0 - t) * ((1.0 - t) * u[i] - t * v[i])
+            });
+            PathVertex {
+                world_m,
+                arrive_m: None,
+                leave_m: None,
+            }
+        })
+        .collect()
+}
+
+fn clip_polyline(chain: &[PathVertex], region: Aabb, belt: bool, out: &mut Vec<ClippedFragment>) {
     if chain.len() < 2 {
         return;
     }
     let mut current: Vec<ClippedVertex> = Vec::new();
     for pair in chain.windows(2) {
-        match clip_segment(&pair[0], &pair[1], region) {
-            None => flush_fragment(&mut current, out),
-            Some(points) => {
-                if let (Some(last), Some(first)) = (current.last(), points.first()) {
-                    if !same_point(last.world_m, first.world_m) {
-                        flush_fragment(&mut current, out);
+        let samples = if belt {
+            belt_samples(&pair[0], &pair[1])
+        } else {
+            Vec::new()
+        };
+        let mut start = &pair[0];
+        for end in samples.iter().chain(std::iter::once(&pair[1])) {
+            let clipped = clip_segment(start, end, region);
+            start = end;
+            match clipped {
+                None => flush_fragment(&mut current, out),
+                Some(points) => {
+                    if let (Some(last), Some(first)) = (current.last(), points.first()) {
+                        if !same_point(last.world_m, first.world_m) {
+                            flush_fragment(&mut current, out);
+                        }
                     }
-                }
-                for p in points {
-                    push_coalesced(&mut current, p);
+                    for mut p in points {
+                        if !samples.is_empty()
+                            && p.world_m != pair[0].world_m
+                            && p.world_m != pair[1].world_m
+                        {
+                            p.generated = true;
+                        }
+                        push_coalesced(&mut current, p);
+                    }
                 }
             }
         }
@@ -291,4 +359,27 @@ fn clip_t(a: [f64; 3], b: [f64; 3], region: Aabb) -> Option<(f64, f64)> {
         }
     }
     Some((t0, t1))
+}
+
+#[test]
+fn belt_bend_is_clipped_on_the_curve() {
+    let knot = |world_m, tangent| PathVertex {
+        world_m,
+        arrive_m: Some(tangent),
+        leave_m: Some(tangent),
+    };
+    let a = knot([0., 0., 0.], [3.3, 0., 0.]);
+    let b = knot([2., 2., 0.], [0., 3.3, 0.]);
+    let region = Aabb::from_bounds([1.3, 0.4, -1.], [1.5, 0.8, 1.]);
+    let chains = vec![vec![a, b]];
+    assert!(clip_chains(&chains, region, false).is_empty());
+    let arcs = clip_chains(&chains, region, true);
+    assert_eq!(arcs.len(), 1);
+    assert!(arcs[0].vertices.len() >= 2);
+    assert!(arcs[0].vertices.iter().all(|p| p.generated
+        && region.contains_point(p.world_m)
+        && p.arrive_m.is_none()
+        && p.leave_m.is_none()));
+    let straight = knot([4., 0., 0.], [1., 0., 0.]);
+    assert!(belt_samples(&chains[0][0], &straight).is_empty());
 }
