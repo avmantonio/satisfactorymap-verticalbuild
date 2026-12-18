@@ -68,7 +68,7 @@ def run(page, check):
         if (!(classified[1].visual === 'reserve-cue' && classified[1].envelope && classified[1].cue)) fail('hec09-smelter');
         if (classified[2].visual !== 'uncertain-marker') fail('hec09-scale');
         if (classified[3].visual !== 'static-path') fail('hec09-path');
-        if (formsMod.recipeIdForClass('/X.Build_GeneratorNuclear_C') !== null) fail('hec09-unlisted-recipe');
+        if (formsMod.recipeIdForClass('/X.Build_RendererFixtureUnlisted_C') !== null) fail('hec09-unlisted-recipe');
 
         const handle = await createRegionalScene({ host, model, visibility: { F1: true, S1: true, U1: true, P1: true } });
         handle.attach();
@@ -149,10 +149,12 @@ def run(page, check):
         handle.setVisibility({ F1: false, S1: true, U1: true, P1: true });
         const afterDraw = handle.inspect();
         const smelterDrawn = afterDraw.occupants.find((row) => row.id === 'S1');
-        if (!smelterDrawn || !smelterDrawn.drawn || !smelterDrawn.cue || smelterDrawn.recipeId !== 'smelter-cue') {
+        const { deliveries } = await import('/regional_models/deliveries.js');
+        const smelterRecipe = deliveries.Build_SmelterMk1_C ? 'Build_SmelterMk1_C' : 'smelter-cue';
+        if (!smelterDrawn || !smelterDrawn.drawn || !smelterDrawn.cue || smelterDrawn.recipeId !== smelterRecipe) {
           fail('hec09-smelter-drawn', JSON.stringify(smelterDrawn));
         }
-        const modelBatches = (afterDraw.batches || []).filter((row) => row.key && row.key.indexOf('smelter-cue|model-') === 0);
+        const modelBatches = afterDraw.batches.filter(row => row.key.startsWith(smelterRecipe + '|model-'));
         if (modelBatches.length < 3 || modelBatches.some((row) => row.count !== 1)) {
           fail('hec09-smelter-batches', JSON.stringify(afterDraw.batches));
         }
@@ -243,6 +245,120 @@ def run(page, check):
         handle.dispose();
         liveZero(regionalSceneLiveResources(), 'hec08-after-dispose');
         if (host.querySelector('canvas')) fail('hec08-canvas-left');
+
+        // Two coincident multi-part objects: each gets exactly one candidate.
+        const centered = new Float32Array(pose);
+        centered[0] = centered[1] = 0;
+        const picker = await createRegionalScene({ host, model: {
+          ...model, effectiveBoundsM: { min: [-8,-8,-8], max: [8,8,8] },
+          occupants: ['A','B'].map(id => ({ ...model.occupants[0], id })),
+          poses: new Float32Array([...centered, ...centered]), fragments: new Uint32Array(),
+          vertices: new Float32Array(), vertexFlags: new Uint32Array(),
+          counts: { occupants: 2, fragments: 0, vertices: 0 },
+        }, visibility: { A: true, B: true } });
+        const describe = SaveClient.describeInstance;
+        try {
+          picker.attach(); picker.resize(); picker.resetCamera();
+          const surface = host.querySelector('canvas');
+          const panel = host.querySelector('.regionalInspector');
+          const rect = surface.getBoundingClientRect();
+          surface.setPointerCapture = surface.releasePointerCapture = () => {};
+          const press = (type, dx = 0) => surface.dispatchEvent(new PointerEvent(type, {
+            pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0,
+            clientX: rect.left + rect.width / 2 + dx, clientY: rect.top + rect.height / 2,
+          }));
+          const calls = [];
+          let finish;
+          SaveClient.describeInstance = async id => {
+            calls.push(id);
+            if (calls.length === 1) await new Promise(resolve => { finish = resolve; });
+            return { label: id, recipe: 'Iron Ingot ' + id, productionProgressPercent: 0 };
+          };
+          press('pointerdown'); press('pointermove', 20); press('pointerup');
+          if (calls.length) fail('drag selected object');
+          picker.resetCamera();
+          press('pointerdown'); press('pointerup');
+          panel.querySelector('[aria-label="Next object"]').click();
+          if (calls.length !== 2 || new Set(calls).size !== 2 || !panel.textContent.includes('2 / 2')) {
+            fail('distinct overlapping candidates', JSON.stringify(calls));
+          }
+          if (finish) finish();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if (!panel.textContent.includes('Iron Ingot ' + calls[1]) || !panel.textContent.includes('0%')) fail('stale production details', panel.textContent);
+          press('pointerdown'); press('pointerup');
+          if (calls.length !== 3 || calls[2] !== calls[0]) fail('repeat click did not wrap');
+          picker.setVisibility({ A: false, B: true });
+          if (!panel.hidden) fail('stale selection after filter');
+          press('pointerdown'); press('pointerup');
+          if (calls.length !== 4 || calls[3] !== 'B' || !panel.textContent.includes('1 / 1')) fail('filtered instance mapping');
+          picker.setVisualZ({ min: 6, max: 8 });
+          press('pointerdown'); press('pointerup');
+          if (!panel.hidden || calls.length !== 4) fail('hidden by Z still selectable');
+        } finally {
+          SaveClient.describeInstance = describe;
+          picker.dispose();
+        }
+        liveZero(regionalSceneLiveResources(), 'picker-disposal');
+
+        // Local reviewed GLBs are optional. Exercise every shipped class
+        // through the same scene adapter, including a repeated instance.
+        const classes = Object.keys(deliveries);
+        if (classes.length) {
+          const isLift = name => name.startsWith('Build_ConveyorLiftMk');
+          const constructorIndex = classes.indexOf('Build_ConstructorMk1_C');
+          const liftIndex = classes.findIndex(isLift);
+          const rows = [...classes, classes[0]].map((name, i) => ({
+            ...model.occupants[1], typeIndex: classes.indexOf(name), id: 'delivery-' + i,
+            ...(isLift(name) ? { sizeKind: 'unknown', poseFlags: 3, topTransform: {
+              translationM: [0, 0, 6], rotation: [0, 0, 0, 1], rotationPresent: false,
+              connectedOwners: [i === liftIndex && constructorIndex >= 0 ? constructorIndex : null, null],
+            }} : {}),
+            ...(name === 'Build_HubTerminal_C'
+              ? { sizeKind: 'unknown', uncertainty: ['size-unknown'], poseFlags: 3 } : {}),
+          }));
+          const scene = await createRegionalScene({
+            host,
+            model: {
+              ...model, types: classes.map(name => ({ typePath: '/X.' + name, category: 'Special' })),
+              occupants: rows, poses: new Float32Array(rows.flatMap(row => isLift(classes[row.typeIndex])
+                ? [4,-6,1,0,0,Math.SQRT1_2,Math.SQRT1_2,1,1,1,0,0,0,0,0,0] : Array.from(poseSmelter))),
+              fragments: new Uint32Array(), vertices: new Float32Array(), vertexFlags: new Uint32Array(),
+              counts: { occupants: rows.length, fragments: 0, vertices: 0 },
+            },
+            visibility: Object.fromEntries(rows.map(row => [row.id, true])),
+          });
+          try {
+            scene.attach();
+            scene.resize();
+            const state = scene.inspect();
+            classes.forEach((name, i) => {
+              const actor = state.occupants[i];
+              if (isLift(name)) {
+                for (const node of ['bottom', 'shaft', 'top']) {
+                  const group = state.batches.filter(b => b.key.startsWith(name + '|' + node + '|'));
+                  if (!group.length || group.some(b => b.count !== (i ? 1 : 2))) fail('lift-module', name + node);
+                }
+                return;
+              }
+              const batches = state.batches.filter(b => b.key.startsWith(name + '|model-glb-'));
+              if (!batches.length || batches.some(b => b.count !== (i ? 1 : 2)
+                  || !sameMatrix(b.firstInstanceMatrix, actor.matrix))) fail('delivery-instance', name);
+              if (name === 'Build_HubTerminal_C' && (actor.envelope || actor.spatialKind !== 'origin')) {
+                fail('delivery-terminal-occupancy');
+              }
+            });
+            if (liftIndex >= 0 && constructorIndex >= 0) {
+              // Several identical overlapping lifts, exactly one saved link.
+              const sleeve = () => scene.inspect().batches.find(b => b.key === 'lift-sleeve');
+              if (sleeve()?.count !== 1 || Math.abs(sleeve().firstInstanceMatrix[1] - .98) > .001) fail('lift-joint');
+              scene.setVisibility({ [rows[constructorIndex].id]: false });
+              if (sleeve()?.count !== 0) fail('hidden-lift-peer');
+            }
+          } finally {
+            scene.dispose();
+          }
+          liveZero(regionalSceneLiveResources(), 'delivery-disposal');
+        }
 
         // World visual Z vs origin-relative poses (All pole stack / Mk5 belt).
         const oz = 70;

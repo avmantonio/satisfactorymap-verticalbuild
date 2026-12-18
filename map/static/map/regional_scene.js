@@ -2,10 +2,17 @@
 // Integration map SceneHandle. Not product entry and not a save API.
 
 import * as THREE from "./vendor/three.module.min.js";
+import { createInspector, pickRanges } from "./regional_inspector.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { BELT_CLASSES, regionalBeltParts } from "./regional_models/belt.js";
-import { PIPE_CLASSES, pipeRadiusForClass, regionalPipeParts } from "./regional_models/pipeline.js";
+import { BELT_CLASSES, beltTexture, regionalBeltParts, stackableSeats } from "./regional_models/belt.js";
+import { foundationTexture } from "./regional_models/foundation.js";
+import { wallTexture } from "./regional_models/walls.js";
+import { catwalkGridTexture } from "./regional_models/walkways.js";
+import { PIPE_CLASSES, PIPE_MAX_RADIUS, regionalPipeParts } from "./regional_models/pipeline.js";
+import { RAILWAY_CLASSES, regionalRailwayParts } from "./regional_models/railway.js";
 import { MODEL_MATERIALS } from "./regional_models/registry.js";
+import { loadDeliveries } from "./regional_models/glb.js";
+import { liftAssembly, forEachSleeve, sleevePart } from "./regional_models/liftAssembly.js";
 import {
   classifyOccupant,
   classifySpatialOccupant,
@@ -16,6 +23,7 @@ import {
   NEUTRAL_RESERVE_COLOR,
   UNCERTAIN_MARKER_COLOR,
   shortClassName,
+  yawAboutActorZ,
 } from "./regional_forms.js";
 
 const LIVE = {
@@ -128,10 +136,18 @@ function listen(ledger, target, type, handler, options) {
   });
 }
 
-function geometryFromPositions(kind, positions) {
+function solidGeometry(part) {
   const geom = new THREE.BufferGeometry();
-  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  if (kind === "solid") {
+  if (part.indices) {
+    geom.setAttribute("position", new THREE.BufferAttribute(part.positions, 3));
+    geom.setAttribute("normal", new THREE.BufferAttribute(part.normals, 3));
+    if (part.colors) geom.setAttribute("color", new THREE.BufferAttribute(part.colors, 3));
+    geom.setIndex(new THREE.BufferAttribute(part.indices, 1));
+  } else {
+    geom.setAttribute("position", new THREE.Float32BufferAttribute(part.positions, 3));
+    if (part.uv) {
+      geom.setAttribute("uv", new THREE.Float32BufferAttribute(part.uv, 2));
+    }
     geom.computeVertexNormals();
   }
   return geom;
@@ -603,7 +619,9 @@ export async function createRegionalScene(options) {
       throw regionalError("RENDER_FAILED", "Missing decoded regional model");
     }
     ledger.add("decodedRefs", model, () => {});
-    await Promise.resolve();
+    const deliveries = await loadDeliveries(
+      model.occupants.map(row => shortClassName(model.types[row.typeIndex]?.typePath)), signal,
+    );
     throwIfAborted(signal);
     throwIfInjected("context");
 
@@ -667,7 +685,7 @@ export async function createRegionalScene(options) {
     const help = document.createElement("p");
     help.className = "regionalSceneHelp";
     help.id = "regional-scene-help";
-    help.textContent = "Keyboard: arrows orbit, Shift+arrows pan, +/− dolly, Home reset. Keys apply only while the canvas is focused.";
+    help.textContent = "Click an object for details. Click again to cycle nearby objects. Keyboard: arrows orbit, Shift+arrows pan, +/− dolly, Home reset. Keys apply only while the canvas is focused.";
     const hudBody = document.createElement("div");
     hudBody.className = "regionalSceneHudBody";
     hudBody.appendChild(legend);
@@ -761,12 +779,15 @@ export async function createRegionalScene(options) {
     const records = model.occupants.map((occupant, index) => {
       const pose = model.poses.subarray(index * 16, index * 16 + 16);
       const typeRow = model.types[occupant.typeIndex];
-      const classification = classifyOccupant(occupant, typeRow, pose);
+      const classification = classifyOccupant(occupant, typeRow, pose, deliveries);
       const spatial = classifySpatialOccupant(occupant, pose);
       return {
         occupant,
+        label: typeRow.label,
         pose,
         classification,
+        beltTier: BELT_CLASSES.indexOf(shortClassName(classification.typePath)) + 1,
+        isRail: RAILWAY_CLASSES.includes(shortClassName(classification.typePath)),
         spatial,
         maskVisible: true,
         zVisible: true,
@@ -783,22 +804,51 @@ export async function createRegionalScene(options) {
       }
     });
 
+    const seatDepth = stackableSeats(model, records);
     const solidBatches = new Map();
     const lineParts = [];
-    function obtainSolid(key, positions, color, opacity = 0.92, space = "reserve") {
+    function obtainSolid(key, part, color, space) {
       if (solidBatches.has(key)) {
         return solidBatches.get(key);
       }
-      const batch = { key, kind: "solid", positions, color, opacity, space, mesh: null, indices: [] };
+      const batch = { key, kind: "solid", part, color, opacity: part.opacity ?? 0.92, space, mesh: null, indices: [] };
       solidBatches.set(key, batch);
       return batch;
     }
 
+    function addModule(key, part, index, matrix, peer = null) {
+      const batch = obtainSolid(key, part, part.color, 'model');
+      batch.indices.push(index);
+      (batch.placements ??= []).push({ matrix, peer });
+      records[index].batchKeys.push(key);
+    }
+
+    const solidTextures = new Map();
+    function getSolidTexture(key) {
+      if (!key) return null;
+      if (solidTextures.has(key)) return solidTextures.get(key);
+      const tex = key.startsWith("foundation-")
+        ? foundationTexture(key, THREE)
+        : key.startsWith("wall-")
+          ? wallTexture(key, THREE)
+          : key.startsWith("catwalk-")
+            ? catwalkGridTexture(key, THREE)
+            : null;
+      if (tex) {
+        ledger.add("materials", tex, (item) => item.dispose());
+      }
+      solidTextures.set(key, tex);
+      return tex;
+    }
+
     function createSolidBatch(batch) {
-      const geom = geometryFromPositions("solid", batch.positions);
+      const geom = solidGeometry(batch.part);
       ledger.add("geometries", geom, (item) => item.dispose());
+      const map = batch.part.uv && batch.part.texture ? getSolidTexture(batch.part.texture) : null;
       const material = new THREE.MeshLambertMaterial({
-        color: batch.color,
+        color: map ? 0xffffff : batch.color,
+        map,
+        vertexColors: Boolean(batch.part.colors),
         transparent: batch.opacity < 1,
         opacity: batch.opacity,
         depthWrite: batch.opacity >= 0.5,
@@ -817,15 +867,36 @@ export async function createRegionalScene(options) {
       if (visual === "static-path" || visual === "uncertain-marker") {
         return;
       }
+      const hand = handedness(record.pose);
+      const top = record.occupant.topTransform;
+      let modules;
+      if (record.classification.recipeId === 'lift' && top) {
+        const name = shortClassName(record.classification.typePath);
+        modules = deliveries.get('lift:' + name);
+        record.lift = liftAssembly(record.matrix, top, top.rotationPresent ? yawAboutActorZ(top.rotation) : 0, modules);
+        if (modules) {
+          for (const [node, matrix] of Object.entries(record.lift.matrices)) {
+            for (const part of modules[node]) {
+              addModule([name, node, hand, part.name].join('|'), part, index, matrix);
+            }
+          }
+          if (!record.classification.envelope) return;
+        }
+      }
       // Extensible models get a per-length procedural variant; the batch
       // key carries the variant so each length is instanced separately.
       const { parts, variant } = recipePartsForPose(
         record.classification.recipeId,
         record.pose,
         record.occupant,
+        deliveries,
+        record.classification.typePath,
+        record.classification.recipeId === "conveyor-stackable-pole" ? seatDepth(record.matrix) : undefined,
       );
-      const hand = handedness(record.pose);
+      record.modelKey = record.classification.recipeId + '@' + variant;
+      record.modelParts = parts;
       parts.forEach((item) => {
+        if (modules && item.space === 'model') return;
         const isEnvelope = item.name === "envelope" || item.kind === "wire";
         const color = isEnvelope && record.classification.envelope
           ? NEUTRAL_RESERVE_COLOR
@@ -834,13 +905,19 @@ export async function createRegionalScene(options) {
         const key = [record.classification.recipeId, item.name, space, hand, color, item.kind, space === "model" ? variant : ""].join("|");
         record.batchKeys.push(key);
         if (item.kind === "solid") {
-          obtainSolid(key, item.positions, color, item.opacity, space).indices.push(index);
+          obtainSolid(key, item, color, space).indices.push(index);
         } else {
           lineParts.push({ index, positions: item.positions, color, key, space, envelope: item.name === "envelope" });
         }
       });
     });
 
+    // Join only after both owners' rendered geometry is known. Keep joints
+    // separate from cached recipes: identical lifts can have different links.
+    let sleeve;
+    forEachSleeve(records, (owner, peer, matrix) => {
+      addModule('lift-sleeve', sleeve ??= sleevePart(), owner, matrix, peer);
+    });
     solidBatches.forEach(createSolidBatch);
     const formCap = Math.max(3, lineParts.reduce((n, part) => n + part.positions.length, 0));
     const markerCap = Math.max(3, records.length * 3);
@@ -909,21 +986,35 @@ export async function createRegionalScene(options) {
     for (let f = 0; f < model.counts.fragments; f++) {
       const [owner, first, count] = model.fragments.subarray(f * 4, f * 4 + 3);
       const record = records[owner];
-      if (!record || record.classification.visual !== "static-path" || count < 2
-          || !BELT_CLASSES.includes(shortClassName(record.classification.typePath))) continue;
+      if (!record || record.classification.visual !== "static-path" || count < 2) continue;
+      const tier = record.beltTier;
+      if (!tier) continue;
       const points = [];
       for (let i = 0; i < count; i++) {
         const base = (first + i) * 9;
         points.push([model.vertices[base], model.vertices[base + 1], model.vertices[base + 2]]);
       }
-      for (const part of regionalBeltParts(points)) {
+      // Saved ports can be horizontal even when the first sample is
+      // already on a ramp. Regional cuts have no saved tangent.
+      const last = first + count - 1;
+      const endTangents = [
+        model.vertexFlags[first] & 2 ? model.vertices.subarray(first*9+6,first*9+9) : null,
+        model.vertexFlags[last] & 1 ? model.vertices.subarray(last*9+3,last*9+6) : null,
+      ];
+      for (const part of regionalBeltParts(points, tier, endTangents)) {
         if (!beltSources.has(part.key)) beltSources.set(part.key, []);
-        beltSources.get(part.key).push({owner, positions:part.positions});
+        beltSources.get(part.key).push({owner, positions:part.positions, uv:part.uv});
       }
     }
     const beltBatches = Array.from(beltSources, ([key, sources]) => {
       const geometry = bindDynamicGeometry(sources.reduce((n, part) => n + part.positions.length, 0), false);
-      const material = new THREE.MeshLambertMaterial({color:MODEL_MATERIALS[key], side:THREE.DoubleSide});
+      const map = sources[0].uv ? beltTexture(key, THREE) : null;
+      if (map) {
+        ledger.add("materials", map, (item) => item.dispose());
+        geometry.setAttribute("uv", allocDynamicAttr(geometry.getAttribute("position").count * 2, 2));
+      }
+      const options = {color:map ? 0xffffff : MODEL_MATERIALS[key], map, side:THREE.DoubleSide};
+      const material = key === "belt-bed-6" ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
       ledger.add("materials", material, (item) => item.dispose());
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
@@ -945,7 +1036,10 @@ export async function createRegionalScene(options) {
         const base = (first + i) * 9;
         points.push([model.vertices[base], model.vertices[base + 1], model.vertices[base + 2]]);
       }
-      for (const part of regionalPipeParts(points, pipeRadiusForClass(short))) {
+      // Generated endpoints are clipping boundaries: the frame has no original
+      // arc offset/length, so do not invent a new indicator phase at the crop.
+      const clipped = (model.vertexFlags[first] & 4) || (model.vertexFlags[first + count - 1] & 4);
+      for (const part of regionalPipeParts(points, short, { indicators: !clipped })) {
         if (!pipeSources.has(part.key)) pipeSources.set(part.key, []);
         pipeSources.get(part.key).push({owner, positions:part.positions});
       }
@@ -957,7 +1051,39 @@ export async function createRegionalScene(options) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
       scene.add(mesh);
-      return {mesh, geometry, material, sources};
+      return {mesh, geometry, material, sources, clipPadding: PIPE_MAX_RADIUS};
+    });
+
+    // Railways repeat the belt batch pattern: swept SM_TrainTrack_02 section
+    // along saved spline fragments, reused per filter.
+    const railSources = new Map();
+    for (let f = 0; f < model.counts.fragments; f++) {
+      const [owner, first, count] = model.fragments.subarray(f * 4, f * 4 + 3);
+      const record = records[owner];
+      if (!record || record.classification.visual !== "static-path" || count < 2 || !record.isRail) continue;
+      const points = [];
+      for (let i = 0; i < count; i++) {
+        const base = (first + i) * 9;
+        points.push([model.vertices[base], model.vertices[base + 1], model.vertices[base + 2]]);
+      }
+      const last = first + count - 1;
+      const endTangents = [
+        model.vertexFlags[first] & 2 ? model.vertices.subarray(first * 9 + 6, first * 9 + 9) : null,
+        model.vertexFlags[last] & 1 ? model.vertices.subarray(last * 9 + 3, last * 9 + 6) : null,
+      ];
+      for (const part of regionalRailwayParts(points, endTangents)) {
+        if (!railSources.has(part.key)) railSources.set(part.key, []);
+        railSources.get(part.key).push({ owner, positions: part.positions });
+      }
+    }
+    const railBatches = Array.from(railSources, ([key, sources]) => {
+      const geometry = bindDynamicGeometry(sources.reduce((n, part) => n + part.positions.length, 0), false);
+      const material = new THREE.MeshLambertMaterial({ color: MODEL_MATERIALS[key], side: THREE.DoubleSide });
+      ledger.add("materials", material, (item) => item.dispose());
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return { mesh, geometry, material, sources };
     });
     renderer.localClippingEnabled = true;
 
@@ -1016,6 +1142,7 @@ export async function createRegionalScene(options) {
         }
         try {
           renderer.render(scene, camera);
+          inspector.updatePin();
         } catch (error) {
           contextLost = true;
           if (typeof onFailure === "function") {
@@ -1057,7 +1184,16 @@ export async function createRegionalScene(options) {
       controls.update();
     }
 
+    const inspector = createInspector({ root, canvas, camera, scene, originZ: model.originM[2],
+      listen: (target, type, handler) => listen(ledger, target, type, handler), ledger, invalidate });
+    function registerRanges(mesh) {
+      const ranges = pickRanges(mesh);
+      inspector.targets.set(mesh, ranges);
+      return ranges;
+    }
     function rebuildDrawing() {
+      inspector.clear();
+      inspector.targets.clear();
       const zClip = worldZToScene(model.originM, visualZ);
       records.forEach((record) => {
         const maskVisible = visibilityMask[record.occupant.id] !== false;
@@ -1075,19 +1211,25 @@ export async function createRegionalScene(options) {
       });
 
       solidBatches.forEach((batch) => {
+        const owners = [];
+        inspector.targets.set(batch.mesh, { owners, owner: (hit) => owners[hit.instanceId] });
         let count = 0;
-        batch.indices.forEach((index) => {
+        batch.indices.forEach((index, slot) => {
           const record = records[index];
-          if (record.drawn) {
-            batch.mesh.setMatrixAt(count, batch.space === "model" ? record.matrix : record.reserveMatrix);
+          const placement = batch.placements?.[slot];
+          if (record.drawn && (placement?.peer == null || records[placement.peer].drawn)) {
+            owners.push(record);
+            batch.mesh.setMatrixAt(count, placement?.matrix ?? (batch.space === "model" ? record.matrix : record.reserveMatrix));
             count++;
           }
         });
         batch.mesh.count = count;
+        batch.mesh.boundingSphere = null; // Raycasts must use the new compacted instances.
         batch.mesh.instanceMatrix.needsUpdate = true;
         batch.mesh.visible = count > 0;
       });
 
+      const forms = registerRanges(formLines);
       const formPos = [];
       const formCol = [];
       lineParts.forEach((part) => {
@@ -1095,6 +1237,7 @@ export async function createRegionalScene(options) {
         if (!record.drawn || (part.envelope && !clearanceToggle.checked)) {
           return;
         }
+        forms.add(formPos.length, record);
         lineColor.set(part.color);
         const pos = part.positions;
         for (let i = 0; i + 5 < pos.length; i += 6) {
@@ -1112,9 +1255,11 @@ export async function createRegionalScene(options) {
       writeDynamicBuffers(formLineGeom, formPos, formCol);
       formLines.visible = formPos.length > 0;
 
+      const points = registerRanges(markers);
       const markerPos = [];
       records.forEach((record) => {
         if (record.classification.visual === "uncertain-marker" && record.drawn) {
+          points.add(markerPos.length, record);
           markerPos.push(record.pose[0], record.pose[1], record.pose[2]);
         }
       });
@@ -1124,6 +1269,8 @@ export async function createRegionalScene(options) {
       const linePos = [];
       const lineCol = [];
       const contactPos = [];
+      const paths = registerRanges(pathLines);
+      const dots = registerRanges(contacts);
       const pathInZ = new Set();
       const color = new THREE.Color();
       for (let f = 0; f < model.counts.fragments; f++) {
@@ -1145,6 +1292,7 @@ export async function createRegionalScene(options) {
           if (!zClip || (p[2] >= zClip.min && p[2] <= zClip.max)) {
             pathInZ.add(record.occupant.id);
             if (record.maskVisible) {
+              dots.add(contactPos.length, record);
               contactPos.push(p[0], p[1], p[2]);
             }
           }
@@ -1155,9 +1303,10 @@ export async function createRegionalScene(options) {
               continue;
             }
             pathInZ.add(record.occupant.id);
-            if (!record.maskVisible) {
+            if (!record.maskVisible || record.beltTier || record.isRail) {
               continue;
             }
+            paths.add(linePos.length, record);
             linePos.push(
               clipped[0][0], clipped[0][1], clipped[0][2],
               clipped[1][0], clipped[1][1], clipped[1][2],
@@ -1180,35 +1329,30 @@ export async function createRegionalScene(options) {
       writeDynamicBuffers(contactGeom, contactPos, null);
       contacts.visible = contactPos.length > 0;
 
-      beltBatches.forEach((batch) => {
-        const positions = [];
+      [...beltBatches, ...pipeBatches, ...railBatches].forEach((batch) => {
+        const ranges = registerRanges(batch.mesh);
+        const uv = batch.geometry.getAttribute("uv");
+        const positions = batch.geometry.getAttribute("position").array;
+        let used = 0;
         batch.sources.forEach((part) => {
           if (records[part.owner].drawn) {
-            for (const value of part.positions) positions.push(value);
+            ranges.add(used, records[part.owner]);
+            if (uv) uv.array.set(part.uv, used / 3 * 2);
+            positions.set(part.positions, used);
+            used += part.positions.length;
           }
         });
-        writeDynamicBuffers(batch.geometry, positions, null);
+        if (uv) uv.needsUpdate = true;
+        writeDynamicBuffers(batch.geometry, positions.subarray(0, used), null);
         batch.geometry.computeVertexNormals();
+        // Pipe visibility is decided by its centreline. Keep the complete
+        // radial section at the height boundary instead of slicing off its top.
+        const pad = batch.clipPadding || 0;
         batch.material.clippingPlanes = zClip ? [
-          new THREE.Plane(new THREE.Vector3(0, 0, 1), -zClip.min),
-          new THREE.Plane(new THREE.Vector3(0, 0, -1), zClip.max),
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -zClip.min + pad),
+          new THREE.Plane(new THREE.Vector3(0, 0, -1), zClip.max + pad),
         ] : [];
-        batch.mesh.visible = positions.length > 0;
-      });
-      pipeBatches.forEach((batch) => {
-        const positions = [];
-        batch.sources.forEach((part) => {
-          if (records[part.owner].drawn) {
-            for (const value of part.positions) positions.push(value);
-          }
-        });
-        writeDynamicBuffers(batch.geometry, positions, null);
-        batch.geometry.computeVertexNormals();
-        batch.material.clippingPlanes = zClip ? [
-          new THREE.Plane(new THREE.Vector3(0, 0, 1), -zClip.min),
-          new THREE.Plane(new THREE.Vector3(0, 0, -1), zClip.max),
-        ] : [];
-        batch.mesh.visible = positions.length > 0;
+        batch.mesh.visible = used > 0;
       });
 
       const readout = statusFor(model, records, visibilityMask, visualZ);
@@ -1371,7 +1515,9 @@ export async function createRegionalScene(options) {
         renderer.setSize(size.width, size.height, false);
         invalidate();
       },
+      clearSelection: inspector.clear,
       dispose() {
+        inspector.clear();
         stopRaf();
         if (root.parentNode) {
           root.parentNode.removeChild(root);
@@ -1455,6 +1601,11 @@ export async function createRegionalScene(options) {
             clippingPlanes: batch.material.clippingPlanes.length,
           })),
           pipeSurfaces: pipeBatches.map((batch) => ({
+            vertices: batch.geometry.drawRange.count,
+            visible: batch.mesh.visible,
+            clippingPlanes: batch.material.clippingPlanes.length,
+          })),
+          railSurfaces: railBatches.map((batch) => ({
             vertices: batch.geometry.drawRange.count,
             visible: batch.mesh.visible,
             clippingPlanes: batch.material.clippingPlanes.length,

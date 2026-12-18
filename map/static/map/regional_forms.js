@@ -2,6 +2,7 @@
 import { BUILDABLE_MODELS, modelParts } from "./regional_models/registry.js";
 import { BELT_CLASSES } from "./regional_models/belt.js";
 import { PIPE_CLASSES } from "./regional_models/pipeline.js";
+import { RAILWAY_CLASSES } from "./regional_models/railway.js";
 import { MAX_PROCEDURAL_PRIMITIVES } from "./regional_models/ladder.js";
 
 export const CATEGORY_COLORS = {
@@ -133,6 +134,7 @@ function recipe(id, family, representation, label, sizeKind, parts, flags) {
 
 const UNIT_MIN = [-0.5, -0.5, -0.5];
 const UNIT_MAX = [0.5, 0.5, 0.5];
+const RESERVE_ENVELOPE = part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "reserve");
 
 export const RECIPES = Object.freeze({
   "grid-ramp-reserve": recipe(
@@ -221,7 +223,7 @@ export const RECIPES = Object.freeze({
     [
       // Occupancy stays visible without an authored form. The wire is the
       // same optional clearance overlay used by listed classes.
-      part("envelope", "wire", boxWire(UNIT_MIN, UNIT_MAX), "reserve-pending"),
+      RESERVE_ENVELOPE,
       part("slab", "solid", boxTriangles(UNIT_MIN, UNIT_MAX), "reserve-pending"),
     ],
   ),
@@ -327,7 +329,7 @@ export function yawAboutActorZ(q) {
   return Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
 }
 
-export function classifyOccupant(occupant, typeRow, actorPose) {
+export function classifyOccupant(occupant, typeRow, actorPose, deliveries) {
   const typePath = typeRow && typeRow.typePath ? typeRow.typePath : "";
   const category = typeRow && typeRow.category ? typeRow.category : "Unknown";
   const recipeId = recipeIdForClass(typePath);
@@ -360,15 +362,24 @@ export function classifyOccupant(occupant, typeRow, actorPose) {
     const short = shortClassName(typePath);
     const belt = BELT_CLASSES.includes(short);
     const pipe = PIPE_CLASSES.includes(short);
+    const rail = RAILWAY_CLASSES.includes(short);
     return Object.assign(base, {
       visual: "static-path",
       recipeId: "static-path",
-      label: belt ? "Approximate belt along saved samples" : pipe ? "Approximate pipe along saved samples" : "Clipped linear trace",
+      label: belt
+        ? "Conveyor belt Mk." + (BELT_CLASSES.indexOf(short) + 1)
+        : pipe
+          ? "Approximate pipe along saved samples"
+          : rail
+            ? "Railway track"
+            : "Clipped linear trace",
       summary: belt
-        ? "Saved centreline with approximate belt width; not measured cross-section or connection validation."
+        ? "Arrows show transport direction along the saved spline. They do not indicate active production."
         : pipe
           ? "Saved centreline with fixed cross-section; not measured diameter or connection validation."
-          : "Straight segments between saved samples. Not a measured cross-section.",
+          : rail
+            ? "Swept track section along saved spline; not collision or gauge validation."
+            : "Straight segments between saved samples. Not a measured cross-section.",
     });
   }
 
@@ -400,6 +411,22 @@ export function classifyOccupant(occupant, typeRow, actorPose) {
       cue: true,
       label: mapped.label,
       summary: "Rails and rungs follow saved mNumSegments × MeshHeight. Class volume does not size the model.",
+    });
+  }
+
+  // HUB Terminal has a saved actor pose but no Docs clearance. Its GLB
+  // supplies a visual only; spatial filtering still uses the actor origin.
+  const className = shortClassName(typePath);
+  if (deliveries?.has(className) && occupant.recordKind === "occupant" && occupant.pathState !== "unavailable") {
+    const hasVolume = occupant.sizeKind !== "unknown";
+    return Object.assign(base, {
+      visual: occupant.sizeKind === "clearance-reserve" ? "reserve-cue" : "named-form",
+      recipeId: className,
+      envelope: hasVolume,
+      cue: true,
+      label: "Approximate authored model",
+      summary: hasVolume ? "Actor-local model. The clearance overlay uses the class volume."
+        : "Actor-local model without a known clearance volume. Filters use the actor origin.",
     });
   }
 
@@ -531,24 +558,42 @@ export function extensibleCacheSize() {
  * class-reference extents, or a per-object primitive budget miss keep the
  * envelope-only recipe. The reserve envelope never varies.
  */
-function liftVariantKey(top) {
+function liftVariantKey(top, tier, yaw) {
   const qcm = (v) => (Math.round(v * 100) / 100).toFixed(2);
-  const yaw = top.rotationPresent ? yawAboutActorZ(top.rotation) : 0;
   const y = (Math.round(yaw * 1000) / 1000).toFixed(3);
-  return "T" + qcm(top.translationM[0]) + "," + qcm(top.translationM[1]) + "," + qcm(top.translationM[2])
-    + "Y" + y + "R" + (top.rotationPresent ? "1" : "0");
+  const pt = top.passthroughEnds;
+  return "Mk" + tier + "T" + qcm(top.translationM[0]) + "," + qcm(top.translationM[1]) + "," + qcm(top.translationM[2])
+    + "Y" + y + "R" + (top.rotationPresent ? "1" : "0")
+    + (pt && (pt[0] || pt[1]) ? "P" + (pt[0] ? "1" : "0") + (pt[1] ? "1" : "0") : "");
 }
 
-export function recipePartsForPose(recipeId, pose, occupant) {
+export function recipePartsForPose(recipeId, pose, occupant, deliveries, typePath, seatDepth) {
+  const solids = deliveries?.get(recipeId);
+  if (solids) {
+    return { parts: occupant.sizeKind === "unknown" ? solids : [RESERVE_ENVELOPE, ...solids], variant: "" };
+  }
   const rec = RECIPES[recipeId];
   if (!rec) return { parts: [], variant: "" };
   const model = MODEL_BY_ID.get(recipeId);
+  if (recipeId === "conveyor-stackable-pole" && seatDepth) {
+    const variant = "seat" + seatDepth;
+    const key = recipeId + "@" + variant;
+    let parts = cacheGet(key);
+    if (!parts) {
+      const envelope = rec.parts.filter(item => item.space === "reserve");
+      parts = Object.freeze([...envelope, ...modelParts(model, seatDepth)]);
+      cacheSet(key, parts);
+    }
+    return { parts, variant };
+  }
   if (model && model.needsTopTransform) {
     const top = occupant && occupant.topTransform;
     if (!validTopTransform(top)) {
       return { parts: rec.parts, variant: "" };
     }
-    const variant = liftVariantKey(top);
+    const tier = Number(/^Build_ConveyorLiftMk([1-6])_C$/.exec(shortClassName(typePath))?.[1] ?? 1);
+    const yaw = top.rotationPresent ? yawAboutActorZ(top.rotation) : 0;
+    const variant = liftVariantKey(top, tier, yaw);
     const hasVolume = occupant && (occupant.sizeKind === "named-box" || occupant.sizeKind === "clearance-reserve");
     const cacheKey = recipeId + "@" + variant + (hasVolume ? "@E" : "@N");
     const hit = cacheGet(cacheKey);
@@ -556,11 +601,13 @@ export function recipePartsForPose(recipeId, pose, occupant) {
       return { parts: hit, variant };
     }
     const envelope = hasVolume ? rec.parts.filter((item) => item.space === "reserve") : [];
-    const parts = Object.freeze([...envelope, ...modelParts(model, top)]);
+    const parts = Object.freeze([...envelope, ...modelParts(model, {
+      translationM: top.translationM, tier, yaw, passthroughEnds: top.passthroughEnds || [false, false],
+    })]);
     cacheSet(cacheKey, parts);
     return { parts, variant };
   }
-  if (model && model.needsHeight) {
+  if (model && (model.needsHeight || model.optionalHeight)) {
     const heightM = occupant && occupant.heightM;
     if (!validHeightM(heightM) || exceedsObjectGeometryBudget(model, occupant)) {
       return { parts: rec.parts, variant: "" };
@@ -676,7 +723,7 @@ export function occupantAabb(pose) {
 }
 
 export const LEGEND_TEXT =
-  "Simplified observation — not collision or connection validation. Named boxes are approximate; reserves are not shells; uncertain markers show locations only. Paths use straight segments between saved samples.";
+  "Simplified observation — not collision or connection validation. Named boxes are approximate; reserves are not shells; uncertain markers show locations only. Belt arrows show transport direction, even when idle.";
 
 export function visualLegendEntries() {
   return [
@@ -685,6 +732,6 @@ export function visualLegendEntries() {
     { visual: "reserve-cue", structure: "open wire volume plus inner cue", label: "Reserve + schematic cue" },
     { visual: "reserve", structure: "occupancy box", label: "Neutral reserve, form coverage pending" },
     { visual: "uncertain-marker", structure: "screen-space cross/diamond", label: "Uncertain location marker" },
-    { visual: "static-path", structure: "saved trace / approximate belt surface / contact marker", label: "Clipped paths" },
+    { visual: "static-path", structure: "saved trace / Mk.1–6 belt profile / contact marker", label: "Clipped paths" },
   ];
 }

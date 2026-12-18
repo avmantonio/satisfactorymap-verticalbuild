@@ -517,15 +517,23 @@ var RegionalViewer = (function() {
 
   function refusalMessage(error) {
     var details = (error && error.details) || {};
+    var limit = isFinite(details.limit) ? details.limit : 24000;
     var count = details.count;
     var kind = details.countKind;
-    var amount = "at least 8,001";
+    var amount = "at least " + formatOccupantCount(limit + 1);
     if (kind === "exact" && isFinite(count)) {
       amount = formatOccupantCount(count);
     } else if (kind === "minimum" && isFinite(count)) {
       amount = "at least " + formatOccupantCount(count);
     }
-    return "3D is limited to 8,000 occupants. This region contains " + amount
+    if (isFinite(details.budgetLimit) && isFinite(details.budget)) {
+      return "3D complexity budget is " + formatOccupantCount(details.budgetLimit)
+        + " units (structural: 1, logistics: 3, machinery: 6; up to "
+        + formatOccupantCount(limit) + " occupants). This region reached "
+        + formatOccupantCount(details.budget) + " units across " + amount
+        + " occupants. Reduce the XY rectangle or Cut Z band.";
+    }
+    return "3D is limited to " + formatOccupantCount(limit) + " occupants. This region contains " + amount
       + ". Reduce the XY rectangle or Cut Z band.";
   }
 
@@ -951,6 +959,7 @@ var RegionalViewer = (function() {
         return true;
       }
       if (state === STATE_ACTIVE) {
+        if (handle && handle.clearSelection && handle.clearSelection()) return true;
         exit("escape");
         return true;
       }

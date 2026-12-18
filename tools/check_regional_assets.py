@@ -9,6 +9,7 @@ COEP/CSP trial (S-03) and not a completed viewer.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
@@ -209,6 +210,35 @@ def main():
     # Exercise the production stamper: model and shared primitive replacements
     # must invalidate browser caches, even when classic entry files are unchanged.
     import build_site
+    # Quantum's approved r03 lives beside a historical base file.
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        study = root / "advanced-production-volume-pilots"
+        output = root / "regional_models"
+        output.mkdir()
+        filename = "QuantumEncoder_solid_proxy.glb"
+        current = study / "revisions/r03/quantum-encoder" / filename
+        current.parent.mkdir(parents=True)
+        current.write_bytes(b"current")
+        (study / "quantum-encoder").mkdir()
+        (study / "quantum-encoder" / filename).write_bytes(b"old")
+        pilot = dict(directory="revisions/r03/quantum-encoder", glb_sha256=sha256(current),
+                     visual_status="accepted_by_user")
+
+        def publish_probe():
+            (study / "current-deliveries.json").write_text(
+                json.dumps({"pilots": {"quantum-encoder": pilot}}), encoding="utf-8")
+            build_site.publish_models(root, output)
+            return read(output / "deliveries.js")
+
+        pilot["visual_status"] = "pending"
+        check("unapproved delivery excluded", "Build_QuantumEncoder_C" not in publish_probe())
+        pilot["visual_status"] = "accepted_by_user"
+        check("approved revision selected", "Build_QuantumEncoder_C" in publish_probe()
+              and [path.read_bytes() for path in output.glob("*.glb")] == [b"current"])
+        current.write_bytes(b"changed")
+        check("changed delivery loses approval", "Build_QuantumEncoder_C" not in publish_probe())
+
     saved_dist = build_site.DIST
     try:
         def probe_stamp(model_text, primitive_text):

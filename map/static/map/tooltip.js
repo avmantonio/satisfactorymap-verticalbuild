@@ -559,6 +559,18 @@ var Tooltip = {};
     });
   }
 
+  // Detached content for the regional inspector. Never pin the Leaflet popup
+  // or offer an action that changes the hidden 2D map.
+  Tooltip.instanceContent = async function(id, label, z) {
+    try {
+      var detail = await SaveClient.describeInstance(id);
+      if (detail.error) return buildErrorContent(label, detail.error, z);
+      return buildDetailContent(Object.assign({}, detail, { lineBottleneck: null }), z);
+    } catch (error) {
+      return buildErrorContent(label, "Failed to load: " + error, z);
+    }
+  };
+
   Tooltip.isPinned = function() {
     return pinned;
   };

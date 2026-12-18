@@ -1880,7 +1880,8 @@ var Filters = {};
   function lineRow(key, lines) {
     var lineData = lines[key];
     var bucket = makeLineBucket("line:" + key, LINE_LABELS[key], LINE_COLORS[key], lineData.polylines, lineData.ids, "server", null, lineData.pointStride);
-    var row = { label: LINE_LABELS[key], count: lineData.polylines.length, color: LINE_COLORS[key], renderType: "line", buckets: [bucket] };
+    bucket.connectionCount = lineData.connectionCount;
+    var row = { label: LINE_LABELS[key], count: lineData.connectionCount ?? lineData.polylines.length, color: LINE_COLORS[key], renderType: "line", buckets: [bucket] };
     return registerLineSearchRow(row, lineData);
   }
 
@@ -2089,7 +2090,7 @@ var Filters = {};
     });
     (payload.droppedItems || []).forEach(function(itemEntry) { total += pointCount(itemEntry.points, 3); });
     Object.keys(payload.lines).forEach(function(key) {
-      total += payload.lines[key].polylines.length;
+      total += payload.lines[key].connectionCount ?? payload.lines[key].polylines.length;
     });
     (payload.belts || []).forEach(function(group) { total += group.polylines.length; });
     (payload.pipes || []).forEach(function(group) { total += group.polylines.length; });

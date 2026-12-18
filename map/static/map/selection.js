@@ -72,6 +72,10 @@ var SelectionTool = {};
   }
 
   function recordKey(record) {
+    // Adjacent tower conductors belong to the same editable wire.
+    if (record.bucket.key === "line:powerLines" && record.id) {
+      return record.bucket.key + "#" + record.id;
+    }
     return record.bucket.key + "#" + record.index;
   }
 
@@ -431,6 +435,18 @@ var SelectionTool = {};
         groups.set(r.bucket.key, g);
       }
       if (g.isLine) {
+        if (r.bucket.key === "line:powerLines" && r.id) {
+          var first = r.index;
+          while (first > 0 && r.bucket.ids[first - 1] === r.id) first--;
+          for (var j = first; r.bucket.ids[j] === r.id; j++) {
+            var span = r.bucket.lines[j];
+            g.path.moveTo(span[0], span[1]);
+            for (var k = r.bucket.pointStride; k < span.length; k += r.bucket.pointStride) {
+              g.path.lineTo(span[k], span[k + 1]);
+            }
+          }
+          return;
+        }
         var line = r.bucket.lines[r.index];
         if (!line) {
           return;
@@ -438,7 +454,18 @@ var SelectionTool = {};
         var stride = r.bucket.pointStride;
         g.path.moveTo(line[0], line[1]);
         for (var vi = stride; vi < line.length; vi += stride) {
-          g.path.lineTo(line[vi], line[vi + 1]);
+          if (stride >= 7) {
+            g.path.bezierCurveTo(
+              line[vi - stride] + line[vi - stride + 4] / 3,
+              line[vi - stride + 1] + line[vi - stride + 5] / 3,
+              line[vi] - line[vi + 2] / 3,
+              line[vi + 1] - line[vi + 3] / 3,
+              line[vi],
+              line[vi + 1]
+            );
+          } else {
+            g.path.lineTo(line[vi], line[vi + 1]);
+          }
         }
         return;
       }
@@ -857,7 +884,7 @@ var SelectionTool = {};
       }
       if (bucket.renderType === "line") {
         if (isSelectableLineBucket(bucket) && bucket.lines) {
-          total += bucket.lines.length;
+          total += bucket.connectionCount ?? bucket.lines.length;
         }
       } else if (bucket.points) {
         total += bucket.points.length / bucket.pointStride;
