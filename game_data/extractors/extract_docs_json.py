@@ -102,6 +102,12 @@ CLEARANCE_BOX_RE = re.compile(
 CLEARANCE_ROTATION_RE = re.compile(
    r"RelativeTransform=\(Rotation=\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+),W=([\-\d.]+)\)"
 )
+CLEARANCE_TRANSLATION_RE = re.compile(
+   r"Translation=\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+)\)"
+)
+CLEARANCE_SCALE_RE = re.compile(
+   r"Scale3D=\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+)\)"
+)
 BUILD_CATEGORY_PATH_RE = re.compile(r"BuildCategories/(Sub_\w+)/(SC_\w+)\.")
 GRID_DIMENSIONS_RE = re.compile(r"\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+)\)")
 # The three Blueprint Designer tiers are the only classes in Docs.json with an
@@ -151,11 +157,12 @@ def parseItemAmountList(raw: str) -> list:
 def parseClearanceBoxes(raw: str) -> list:
    # Parses mClearanceData into a list of boxes as given by the game (no
    # attempt to remap axes to width/depth/height). A box may carry a
-   # RelativeTransform rotation quaternion -- e.g. both Barriers' boxes are
-   # yawed 90 degrees relative to the actor -- captured per box as "rotation"
-   # so footprint code can put the box back into the actor's frame.
-   # (Translations also exist but are not captured: footprints are rendered
-   # centered on the actor, so an off-center box can't be represented anyway.)
+   # RelativeTransform rotation quaternion, translation (cm), and/or Scale3D
+   # -- e.g. both Barriers' boxes are yawed 90 degrees relative to the actor,
+   # and Storage Containers / Walls / Splitters carry Z translations to sit
+   # above actor Z=0. Captured per box as optional "rotation", "translation",
+   # and "scale" fields so 3D regional clearance can put each box back into
+   # the actor's frame (2D footprints ignore "translation").
    if not raw:
       return []
    boxes = []
@@ -172,6 +179,16 @@ def parseClearanceBoxes(raw: str) -> list:
       if rotation:
          qx, qy, qz, qw = (float(v) for v in rotation.groups())
          box["rotation"] = {"x": qx, "y": qy, "z": qz, "w": qw}
+      translation = CLEARANCE_TRANSLATION_RE.search(raw, boxMatch.end(), segmentEnd)
+      if translation:
+         tx, ty, tz = (float(v) for v in translation.groups())
+         if tx != 0.0 or ty != 0.0 or tz != 0.0:
+            box["translation"] = {"x": tx, "y": ty, "z": tz}
+      scale = CLEARANCE_SCALE_RE.search(raw, boxMatch.end(), segmentEnd)
+      if scale:
+         sx, sy, sz = (float(v) for v in scale.groups())
+         if sx != 1.0 or sy != 1.0 or sz != 1.0:
+            box["scale"] = {"x": sx, "y": sy, "z": sz}
       boxes.append(box)
    return boxes
 

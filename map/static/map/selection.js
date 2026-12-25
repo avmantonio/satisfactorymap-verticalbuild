@@ -22,6 +22,11 @@ var SelectionTool = {};
   var copyBtn = document.getElementById("selectionCopyBtn");
   var deleteBtn = document.getElementById("selectionDeleteBtn");
   var clearBtn = document.getElementById("selectionClearBtn");
+  var modeBar = document.getElementById("selectionModeBar");
+  var modeRectBtn = document.getElementById("selectionModeRect");
+  var modeLassoBtn = document.getElementById("selectionModeLasso");
+  var modePolyBtn = document.getElementById("selectionModePoly");
+  var selectionHint = document.getElementById("selectionHint");
 
   var dialog = UI.dialog("selectionModal");
   var modalTitle = document.getElementById("selectionModalTitle");
@@ -29,6 +34,12 @@ var SelectionTool = {};
   var modalList = document.getElementById("selectionModalList");
 
   var MIN_DRAG_PX = 4; // Below this the gesture is a stray right-click, not a drag.
+  var LASSO_SAMPLE_PX = 5;
+  var LASSO_SIMPLIFY_PX = 1.5;
+  var SNAP_CLOSE_PX = 12;
+  var DUP_VERTEX_PX = 2;
+  var ANGLE_SNAP_STEP = Math.PI / 12; // 15 degrees
+  var HINT_BOTTOM = 22; // Matches #selectionHint's bottom in map.css.
   // Line layers whose segments are real editable actors: belts/pipes
   // (per-mark buckets "line:belt:Mk.6", ...), railroads, hypertubes,
   // vehicle paths ("line:vehiclePath:<mark>"), and power lines. Their
@@ -50,6 +61,24 @@ var SelectionTool = {};
   var selecting = false;
   var inputSuspended = false;
   var selectingAdditive = false; // Ctrl held at right-drag start: add to selection
+  var mode = "rect"; // "rect" | "lasso" | "polygon"
+  var available = false; // True while a save is loaded
+  var lassoPoints = [];
+  var lassoLastScreen = null;
+  var lassoMovedFar = false;
+  var polyPoints = []; // Flat map-px vertices [x0, y0, x1, y1, ...]
+  var polyCursor = null; // { x, y } snapped or raw cursor in map px
+  var polySnapClose = false;
+  var polyRightDown = null;
+  var polyEventsBound = false;
+  var prevDoubleClickZoom = null;
+  var previewGroup = null;
+  var lassoPreviewLayer = null;
+  var polyFillLayer = null;
+  var polyLineLayer = null;
+  var polyRubberLayer = null;
+  var polyCloseLayer = null;
+  var polyVertexLayers = [];
 
   function visitFrozen() {
     return inputSuspended
@@ -135,9 +164,176 @@ var SelectionTool = {};
     return { x: latLng.lng, y: latLng.lat };
   }
 
-  // Everything visible inside the box, as records (no aggregation here --
-  // records feed the persistent `selected` set).
-  function collectInBox(minX, maxX, minY, maxY) {
+  function mapToContainerPoint(x, y) {
+    return MapApp.map.latLngToContainerPoint(L.latLng(y, x));
+  }
+
+  // ---- Polygon geometry (shared with HeightView and RegionalViewer) -------
+
+  function polygonBounds(flatPoly) {
+    if (!flatPoly || flatPoly.length < 6) {
+      return null;
+    }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var i = 0; i < flatPoly.length; i += 2) {
+      var x = flatPoly[i];
+      var y = flatPoly[i + 1];
+      if (!isFinite(x) || !isFinite(y)) {
+        return null;
+      }
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (!(maxX > minX && maxY > minY)) {
+      return null;
+    }
+    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+  }
+
+  // Ray-casting even-odd rule; matches SVG fill-rule="evenodd" on self-
+  // intersecting lassos and concave polygons.
+  function pointInPolygon(x, y, flatPoly) {
+    var n = flatPoly ? flatPoly.length : 0;
+    if (n < 6) {
+      return false;
+    }
+    var inside = false;
+    for (var i = 0, j = n - 2; i < n; j = i, i += 2) {
+      var xi = flatPoly[i], yi = flatPoly[i + 1];
+      var xj = flatPoly[j], yj = flatPoly[j + 1];
+      if (((yi > y) !== (yj > y))
+          && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  // Exact parametric intervals [t0, t1] where segment (x0,y0)->(x1,y1) lies
+  // inside an even-odd polygon. Used by HeightView cuts and 3D path filtering.
+  function polygonClipIntervals(x0, y0, x1, y1, flatPoly) {
+    var n = flatPoly ? flatPoly.length : 0;
+    if (n < 6) {
+      return [];
+    }
+    var dx = x1 - x0;
+    var dy = y1 - y0;
+    var ts = [0, 1];
+    for (var i = 0, j = n - 2; i < n; j = i, i += 2) {
+      var ax = flatPoly[j], ay = flatPoly[j + 1];
+      var ex = flatPoly[i] - ax;
+      var ey = flatPoly[i + 1] - ay;
+      var denom = dx * ey - dy * ex;
+      if (Math.abs(denom) <= 1e-12) {
+        continue;
+      }
+      var rx = ax - x0;
+      var ry = ay - y0;
+      var t = (rx * ey - ry * ex) / denom;
+      var u = (rx * dy - ry * dx) / denom;
+      if (t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) {
+        ts.push(t);
+      }
+    }
+    ts.sort(function(a, b) { return a - b; });
+    var out = [];
+    for (var k = 0; k < ts.length - 1; k++) {
+      var t0 = ts[k];
+      var t1 = ts[k + 1];
+      if (t1 - t0 <= 1e-9) {
+        continue;
+      }
+      var mid = (t0 + t1) * 0.5;
+      if (!pointInPolygon(x0 + dx * mid, y0 + dy * mid, flatPoly)) {
+        continue;
+      }
+      if (out.length && t0 - out[out.length - 1].t1 <= 1e-7) {
+        out[out.length - 1].t1 = t1;
+      } else {
+        out.push({ t0: t0, t1: t1 });
+      }
+    }
+    return out;
+  }
+
+  function pointToSegmentDistSq(px, py, ax, ay, bx, by) {
+    var dx = bx - ax;
+    var dy = by - ay;
+    var lenSq = dx * dx + dy * dy;
+    if (lenSq <= 1e-12) {
+      var ux = px - ax, uy = py - ay;
+      return ux * ux + uy * uy;
+    }
+    var t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    var cx = ax + dx * t - px;
+    var cy = ay + dy * t - py;
+    return cx * cx + cy * cy;
+  }
+
+  // Iterative Ramer-Douglas-Peucker simplification for closed freehand loops.
+  // Keeps vertices at a clean density without risking call-stack overflow.
+  function simplifyClosedPolyline(flatPoly, tolerance) {
+    var count = Math.floor(flatPoly.length / 2);
+    if (count < 3) {
+      return null;
+    }
+    var tolSq = tolerance * tolerance;
+    var keep = new Uint8Array(count);
+    keep[0] = 1;
+    keep[count - 1] = 1;
+    var stack = [0, count - 1];
+    while (stack.length) {
+      var end = stack.pop();
+      var start = stack.pop();
+      var ax = flatPoly[start * 2];
+      var ay = flatPoly[start * 2 + 1];
+      var bx = flatPoly[end * 2];
+      var by = flatPoly[end * 2 + 1];
+      var maxDistSq = -1;
+      var maxIdx = -1;
+      for (var i = start + 1; i < end; i++) {
+        var dSq = pointToSegmentDistSq(
+          flatPoly[i * 2], flatPoly[i * 2 + 1], ax, ay, bx, by);
+        if (dSq > maxDistSq) {
+          maxDistSq = dSq;
+          maxIdx = i;
+        }
+      }
+      if (maxIdx >= 0 && maxDistSq > tolSq) {
+        keep[maxIdx] = 1;
+        stack.push(start, maxIdx);
+        stack.push(maxIdx, end);
+      }
+    }
+    var out = [];
+    for (var j = 0; j < count; j++) {
+      if (keep[j]) {
+        out.push(flatPoly[j * 2], flatPoly[j * 2 + 1]);
+      }
+    }
+    if (out.length >= 8) {
+      var fx = out[0], fy = out[1];
+      var lx = out[out.length - 2], ly = out[out.length - 1];
+      if ((lx - fx) * (lx - fx) + (ly - fy) * (ly - fy) <= tolSq) {
+        out.length -= 2;
+      }
+    }
+    return out.length >= 6 ? out : null;
+  }
+
+  function flatToLatLngs(flatPoly) {
+    var out = [];
+    for (var i = 0; i < flatPoly.length; i += 2) {
+      out.push([flatPoly[i + 1], flatPoly[i]]);
+    }
+    return out;
+  }
+
+  function collectInShape(minX, maxX, minY, maxY, flatPoly) {
     var altMin = MapApp.altitudeRange ? MapApp.altitudeRange.min : -Infinity;
     var altMax = MapApp.altitudeRange ? MapApp.altitudeRange.max : Infinity;
     var records = [];
@@ -157,7 +353,7 @@ var SelectionTool = {};
       }
       if (bucket.renderType === "line") {
         // Belts/pipes -- a segment is selected if any of its vertices falls
-        // in the box; its id (the segment instanceName) drives the backend's
+        // in the shape; its id (the segment instanceName) drives the backend's
         // belt-item / pipe-fluid tally.
         if (!isSelectableLineBucket(bucket) || !bucket.lines) {
           return;
@@ -176,14 +372,16 @@ var SelectionTool = {};
             }
           }
           var line = bucket.lines[li];
-          // Vertex-in-box is the drag-select contract (inventory, delete,
-          // move). A segment that only crosses the box between vertices is
+          // Vertex-in-shape is the drag-select contract (inventory, delete,
+          // move). A segment that only crosses the shape between vertices is
           // not selected here; Height-view adds those in appendCrossingLines
           // so a long belt clipping a casual drag is not swept in.
           var hit = false;
           for (var vi = 0; vi < line.length; vi += lineStride) {
             var lx = line[vi], ly = line[vi + 1], lz = line[vi + lineZ];
-            if (lx >= minX && lx <= maxX && ly >= minY && ly <= maxY && lz >= altMin && lz <= altMax) {
+            if (lx >= minX && lx <= maxX && ly >= minY && ly <= maxY
+                && lz >= altMin && lz <= altMax
+                && (!flatPoly || pointInPolygon(lx, ly, flatPoly))) {
               hit = true;
               break;
             }
@@ -209,6 +407,9 @@ var SelectionTool = {};
           if (gx < minX || gx > maxX || gy < minY || gy > maxY || gz < altMin || gz > altMax) {
             continue;
           }
+          if (flatPoly && !pointInPolygon(gx, gy, flatPoly)) {
+            continue;
+          }
           records.push(recordOf(bucket, idx, bucket.ids ? bucket.ids[idx] : null, gx, gy));
         }
         return;
@@ -218,10 +419,27 @@ var SelectionTool = {};
         if (x < minX || x > maxX || y < minY || y > maxY || z < altMin || z > altMax) {
           continue;
         }
+        if (flatPoly && !pointInPolygon(x, y, flatPoly)) {
+          continue;
+        }
         records.push(recordOf(bucket, i / stride, bucket.ids ? bucket.ids[i / stride] : null, x, y));
       }
     });
     return records;
+  }
+
+  // Everything visible inside the box, as records (no aggregation here --
+  // records feed the persistent `selected` set).
+  function collectInBox(minX, maxX, minY, maxY) {
+    return collectInShape(minX, maxX, minY, maxY, null);
+  }
+
+  function collectInPolygon(flatPoly) {
+    var bounds = polygonBounds(flatPoly);
+    if (!bounds) {
+      return [];
+    }
+    return collectInShape(bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, flatPoly);
   }
 
   // Altitude of one selected record, meters: same stride-1 slot the altitude
@@ -726,6 +944,501 @@ var SelectionTool = {};
     if (window.NetworkTool) {
       NetworkTool.onSelectionChanged();
     }
+    syncHint();
+  }
+
+  function notifyPlacementChanged() {
+    if (window.HeightView && HeightView.onPlacementChanged) {
+      HeightView.onPlacementChanged();
+    } else if (window.RegionalViewer && RegionalViewer.syncChrome) {
+      RegionalViewer.syncChrome();
+    }
+  }
+
+  // ---- Interactive mode preview layers (Leaflet overlayPane) --------------
+
+  function ensurePreviewGroup() {
+    if (!previewGroup && window.MapApp && MapApp.map) {
+      previewGroup = L.layerGroup().addTo(MapApp.map);
+    }
+    return previewGroup;
+  }
+
+  function clearLassoPreview() {
+    if (lassoPreviewLayer) {
+      lassoPreviewLayer.remove();
+      lassoPreviewLayer = null;
+    }
+  }
+
+  function updateLassoPreview() {
+    if (lassoPoints.length < 4 || !window.MapApp || !MapApp.map) {
+      clearLassoPreview();
+      return;
+    }
+    var group = ensurePreviewGroup();
+    if (!group) {
+      return;
+    }
+    var latlngs = flatToLatLngs(lassoPoints);
+    if (!lassoPreviewLayer) {
+      lassoPreviewLayer = L.polygon(latlngs, {
+        color: "#5ba3e0",
+        weight: 1.5,
+        fillColor: "#5ba3e0",
+        fillOpacity: 0.15,
+        fillRule: "evenodd",
+        interactive: false,
+        pane: "overlayPane",
+      });
+      group.addLayer(lassoPreviewLayer);
+    } else {
+      lassoPreviewLayer.setLatLngs(latlngs);
+    }
+  }
+
+  function clearPolygonPreview() {
+    if (polyFillLayer) {
+      polyFillLayer.remove();
+      polyFillLayer = null;
+    }
+    if (polyLineLayer) {
+      polyLineLayer.remove();
+      polyLineLayer = null;
+    }
+    if (polyRubberLayer) {
+      polyRubberLayer.remove();
+      polyRubberLayer = null;
+    }
+    if (polyCloseLayer) {
+      polyCloseLayer.remove();
+      polyCloseLayer = null;
+    }
+    for (var i = 0; i < polyVertexLayers.length; i++) {
+      polyVertexLayers[i].remove();
+    }
+    polyVertexLayers.length = 0;
+  }
+
+  function updatePolygonPreview() {
+    var count = Math.floor(polyPoints.length / 2);
+    if (count === 0 || !window.MapApp || !MapApp.map) {
+      clearPolygonPreview();
+      return;
+    }
+    var group = ensurePreviewGroup();
+    if (!group) {
+      return;
+    }
+    var latlngs = flatToLatLngs(polyPoints);
+    var cursorLatLng = polyCursor ? [polyCursor.y, polyCursor.x] : null;
+    var fillLatLngs = (cursorLatLng && !polySnapClose && count >= 2)
+      ? latlngs.concat([cursorLatLng])
+      : latlngs;
+    if (fillLatLngs.length >= 3) {
+      if (!polyFillLayer) {
+        polyFillLayer = L.polygon(fillLatLngs, {
+          stroke: false,
+          fillColor: "#5ba3e0",
+          fillOpacity: 0.14,
+          fillRule: "evenodd",
+          interactive: false,
+          pane: "overlayPane",
+        });
+        group.addLayer(polyFillLayer);
+      } else {
+        polyFillLayer.setLatLngs(fillLatLngs);
+      }
+    } else if (polyFillLayer) {
+      polyFillLayer.remove();
+      polyFillLayer = null;
+    }
+
+    if (count >= 2) {
+      if (!polyLineLayer) {
+        polyLineLayer = L.polyline(latlngs, {
+          color: "#5ba3e0",
+          weight: 2,
+          interactive: false,
+          pane: "overlayPane",
+        });
+        group.addLayer(polyLineLayer);
+      } else {
+        polyLineLayer.setLatLngs(latlngs);
+      }
+    } else if (polyLineLayer) {
+      polyLineLayer.remove();
+      polyLineLayer = null;
+    }
+
+    var last = latlngs[latlngs.length - 1];
+    if (cursorLatLng) {
+      var rubberEnd = polySnapClose ? latlngs[0] : cursorLatLng;
+      if (!polyRubberLayer) {
+        polyRubberLayer = L.polyline([last, rubberEnd], {
+          color: "#5ba3e0",
+          weight: 1.5,
+          opacity: 0.85,
+          interactive: false,
+          pane: "overlayPane",
+        });
+        group.addLayer(polyRubberLayer);
+      } else {
+        polyRubberLayer.setLatLngs([last, rubberEnd]);
+      }
+    } else if (polyRubberLayer) {
+      polyRubberLayer.remove();
+      polyRubberLayer = null;
+    }
+
+    if (count >= 2 && cursorLatLng && !polySnapClose) {
+      if (!polyCloseLayer) {
+        polyCloseLayer = L.polyline([cursorLatLng, latlngs[0]], {
+          color: "#5ba3e0",
+          weight: 1.2,
+          opacity: 0.65,
+          dashArray: "5 5",
+          interactive: false,
+          pane: "overlayPane",
+        });
+        group.addLayer(polyCloseLayer);
+      } else {
+        polyCloseLayer.setLatLngs([cursorLatLng, latlngs[0]]);
+      }
+    } else if (polyCloseLayer) {
+      polyCloseLayer.remove();
+      polyCloseLayer = null;
+    }
+
+    while (polyVertexLayers.length > count) {
+      polyVertexLayers.pop().remove();
+    }
+    for (var i = 0; i < count; i++) {
+      var isFirstSnap = (i === 0 && polySnapClose && count >= 3);
+      var style = {
+        radius: isFirstSnap ? 7 : 4,
+        color: isFirstSnap ? "#aecbfa" : "#5ba3e0",
+        weight: isFirstSnap ? 2.5 : 1.8,
+        fillColor: isFirstSnap ? "#5ba3e0" : "#21242b",
+        fillOpacity: isFirstSnap ? 0.85 : 1,
+        interactive: false,
+        pane: "overlayPane",
+      };
+      if (!polyVertexLayers[i]) {
+        var marker = L.circleMarker(latlngs[i], style);
+        group.addLayer(marker);
+        polyVertexLayers[i] = marker;
+      } else {
+        polyVertexLayers[i].setLatLng(latlngs[i]);
+        polyVertexLayers[i].setStyle(style);
+        polyVertexLayers[i].setRadius(style.radius);
+      }
+    }
+  }
+
+  function syncModeBar() {
+    if (modeBar) {
+      modeBar.hidden = !available;
+    }
+    var pairs = [
+      [modeRectBtn, "rect"],
+      [modeLassoBtn, "lasso"],
+      [modePolyBtn, "polygon"],
+    ];
+    for (var i = 0; i < pairs.length; i++) {
+      var btn = pairs[i][0];
+      var active = mode === pairs[i][1];
+      if (!btn) {
+        continue;
+      }
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  function syncHint() {
+    if (!selectionHint) {
+      return;
+    }
+    var placing = window.EditorTool && EditorTool.isPlacing && EditorTool.isPlacing();
+    var picking = window.NetworkTool && NetworkTool.isPicking && NetworkTool.isPicking();
+    if (!available || mode === "rect" || placing || picking || inputSuspended) {
+      selectionHint.hidden = true;
+      selectionHint.style.bottom = "";
+      return;
+    }
+    if (mode === "lasso") {
+      selectionHint.textContent = selecting
+        ? "Release to select · Esc cancel"
+        : "Right-drag to draw freehand · Esc exit";
+    } else {
+      var count = Math.floor(polyPoints.length / 2);
+      if (count === 0) {
+        selectionHint.textContent = "Click to place first vertex · Esc exit";
+      } else if (count < 3) {
+        selectionHint.textContent = "Click to add vertex · Shift snap angle · Right-click / Backspace undo · Esc cancel";
+      } else {
+        selectionHint.textContent = "Click start, double-click or Enter to close · Shift snap · Right-click / Backspace undo · Esc cancel";
+      }
+    }
+    selectionHint.hidden = false;
+    var stacked = panel && panel.style.display !== "none" && panel.offsetHeight > 0;
+    selectionHint.style.bottom = stacked ? (HINT_BOTTOM + panel.offsetHeight + 10) + "px" : "";
+  }
+
+  function syncMapCursor() {
+    var placing = window.EditorTool && EditorTool.isPlacing && EditorTool.isPlacing();
+    var picking = window.NetworkTool && NetworkTool.isPicking && NetworkTool.isPicking();
+    if (placing || picking) {
+      return; // Those tools own the cursor while active.
+    }
+    if (mode === "polygon" || (mode === "lasso" && selecting)) {
+      mapContainer.style.cursor = "crosshair";
+    } else {
+      mapContainer.style.cursor = "";
+    }
+  }
+
+  function snapToAngle(prevX, prevY, curX, curY) {
+    var dx = curX - prevX;
+    var dy = curY - prevY;
+    var dist = Math.hypot(dx, dy);
+    if (dist <= 1e-9) {
+      return { x: curX, y: curY };
+    }
+    var angle = Math.round(Math.atan2(dy, dx) / ANGLE_SNAP_STEP) * ANGLE_SNAP_STEP;
+    return {
+      x: prevX + Math.cos(angle) * dist,
+      y: prevY + Math.sin(angle) * dist,
+    };
+  }
+
+  function nearStartVertex(x, y) {
+    if (polyPoints.length < 6 || !window.MapApp || !MapApp.map) {
+      return false;
+    }
+    var firstPx = mapToContainerPoint(polyPoints[0], polyPoints[1]);
+    var curPx = mapToContainerPoint(x, y);
+    return Math.hypot(curPx.x - firstPx.x, curPx.y - firstPx.y) <= SNAP_CLOSE_PX;
+  }
+
+  function nearLastVertex(x, y) {
+    if (polyPoints.length < 2 || !window.MapApp || !MapApp.map) {
+      return false;
+    }
+    var lastPx = mapToContainerPoint(polyPoints[polyPoints.length - 2], polyPoints[polyPoints.length - 1]);
+    var curPx = mapToContainerPoint(x, y);
+    return Math.hypot(curPx.x - lastPx.x, curPx.y - lastPx.y) < DUP_VERTEX_PX;
+  }
+
+  function clearPolygonDraft() {
+    polyPoints.length = 0;
+    polyCursor = null;
+    polySnapClose = false;
+    polyRightDown = null;
+    clearPolygonPreview();
+    syncHint();
+    notifyPlacementChanged();
+  }
+
+  function undoPolygonVertex() {
+    if (polyPoints.length < 2) {
+      return;
+    }
+    polyPoints.length -= 2;
+    if (polyPoints.length === 0) {
+      polyCursor = null;
+      polySnapClose = false;
+    } else if (polyCursor) {
+      polySnapClose = nearStartVertex(polyCursor.x, polyCursor.y);
+    }
+    updatePolygonPreview();
+    syncHint();
+    notifyPlacementChanged();
+  }
+
+  function commitPolygonSelection(bounds, flatPoly, additive) {
+    if (window.HeightView) {
+      HeightView.commitPolygon(bounds, flatPoly);
+      return;
+    }
+    var records = collectInPolygon(flatPoly);
+    if (!additive) {
+      selected.clear();
+    }
+    records.forEach(function(r) {
+      selected.set(recordKey(r), r);
+    });
+    refreshUI();
+  }
+
+  function closeAndCommitPolygon(additive) {
+    if (polyPoints.length < 6) {
+      return;
+    }
+    var poly = polyPoints.slice();
+    var bounds = polygonBounds(poly);
+    clearPolygonDraft();
+    if (!bounds) {
+      return;
+    }
+    commitPolygonSelection(bounds, poly, additive);
+  }
+
+  function onPolygonMouseMove(e) {
+    if (mode !== "polygon" || visitFrozen() || polyPoints.length < 2) {
+      return;
+    }
+    var pt = { x: e.latlng.lng, y: e.latlng.lat };
+    polySnapClose = nearStartVertex(pt.x, pt.y);
+    if (!polySnapClose && e.originalEvent && e.originalEvent.shiftKey) {
+      pt = snapToAngle(polyPoints[polyPoints.length - 2], polyPoints[polyPoints.length - 1], pt.x, pt.y);
+    }
+    polyCursor = pt;
+    updatePolygonPreview();
+  }
+
+  function onPolygonClick(e) {
+    if (mode !== "polygon" || visitFrozen()) {
+      return;
+    }
+    if ((window.EditorTool && EditorTool.isPlacing && EditorTool.isPlacing())
+        || (window.NetworkTool && NetworkTool.isPicking && NetworkTool.isPicking())) {
+      return;
+    }
+    var pt = { x: e.latlng.lng, y: e.latlng.lat };
+    var additive = !!(e.originalEvent && (e.originalEvent.ctrlKey || e.originalEvent.metaKey));
+    if (polyPoints.length >= 6 && nearStartVertex(pt.x, pt.y)) {
+      closeAndCommitPolygon(additive);
+      return;
+    }
+    if (polyPoints.length >= 2 && e.originalEvent && e.originalEvent.shiftKey) {
+      pt = snapToAngle(polyPoints[polyPoints.length - 2], polyPoints[polyPoints.length - 1], pt.x, pt.y);
+    }
+    if (nearLastVertex(pt.x, pt.y)) {
+      return;
+    }
+    polyPoints.push(pt.x, pt.y);
+    polyCursor = pt;
+    polySnapClose = false;
+    updatePolygonPreview();
+    syncHint();
+    notifyPlacementChanged();
+  }
+
+  function onPolygonDblClick(e) {
+    if (mode !== "polygon" || visitFrozen()) {
+      return;
+    }
+    if (e && e.originalEvent) {
+      L.DomEvent.stop(e);
+    }
+    if (polyPoints.length >= 6) {
+      var additive = !!(e && e.originalEvent && (e.originalEvent.ctrlKey || e.originalEvent.metaKey));
+      closeAndCommitPolygon(additive);
+    }
+  }
+
+  function bindPolygonEvents() {
+    if (polyEventsBound || !window.MapApp || !MapApp.map) {
+      return;
+    }
+    var map = MapApp.map;
+    if (map.doubleClickZoom) {
+      prevDoubleClickZoom = map.doubleClickZoom.enabled();
+      if (prevDoubleClickZoom) {
+        map.doubleClickZoom.disable();
+      }
+    }
+    map.on("mousemove", onPolygonMouseMove);
+    map.on("click", onPolygonClick);
+    map.on("dblclick", onPolygonDblClick);
+    polyEventsBound = true;
+  }
+
+  function unbindPolygonEvents() {
+    if (!polyEventsBound || !window.MapApp || !MapApp.map) {
+      return;
+    }
+    var map = MapApp.map;
+    map.off("mousemove", onPolygonMouseMove);
+    map.off("click", onPolygonClick);
+    map.off("dblclick", onPolygonDblClick);
+    if (map.doubleClickZoom && prevDoubleClickZoom) {
+      map.doubleClickZoom.enable();
+    }
+    prevDoubleClickZoom = null;
+    polyEventsBound = false;
+  }
+
+  function cancelLassoDrag() {
+    if (!selecting) {
+      return false;
+    }
+    selecting = false;
+    rect.style.display = "none";
+    lassoPoints.length = 0;
+    lassoLastScreen = null;
+    lassoMovedFar = false;
+    clearLassoPreview();
+    syncMapCursor();
+    syncHint();
+    notifyPlacementChanged();
+    return true;
+  }
+
+  function setMode(next) {
+    if (next !== "rect" && next !== "lasso" && next !== "polygon") {
+      return;
+    }
+    if (mode === next) {
+      syncModeBar();
+      syncHint();
+      return;
+    }
+    cancelLassoDrag();
+    if (mode === "polygon") {
+      clearPolygonDraft();
+      unbindPolygonEvents();
+    }
+    mode = next;
+    if (mode === "polygon" && available && !inputSuspended) {
+      bindPolygonEvents();
+    }
+    syncModeBar();
+    syncMapCursor();
+    syncHint();
+    notifyPlacementChanged();
+  }
+
+  function finishLassoSelection(end, additive) {
+    var moved = lassoMovedFar
+      || (startClient && (Math.abs(end.x - startClient.x) >= MIN_DRAG_PX || Math.abs(end.y - startClient.y) >= MIN_DRAG_PX));
+    var raw = lassoPoints.slice();
+    lassoPoints.length = 0;
+    lassoLastScreen = null;
+    lassoMovedFar = false;
+    clearLassoPreview();
+    syncMapCursor();
+    syncHint();
+    if (!moved) {
+      if (!additive) {
+        clearSelection();
+        maybeShowContextMenu(end.x, end.y);
+      }
+      return;
+    }
+    if (raw.length < 6) {
+      return;
+    }
+    var zoom = MapApp.map ? MapApp.map.getZoom() : 0;
+    var tolerance = LASSO_SIMPLIFY_PX / Math.pow(2, zoom);
+    var simplified = simplifyClosedPolyline(raw, tolerance) || raw;
+    var bounds = polygonBounds(simplified);
+    if (!bounds) {
+      return;
+    }
+    commitPolygonSelection(bounds, simplified, additive);
   }
 
   function finishSelection(start, end, additive) {
@@ -843,11 +1556,26 @@ var SelectionTool = {};
     if (visitFrozen()) {
       return;
     }
+    if (mode === "polygon") {
+      polyRightDown = { x: e.clientX, y: e.clientY };
+      e.preventDefault();
+      return;
+    }
     selecting = true;
     selectingAdditive = e.ctrlKey || e.metaKey; // Ctrl+right-drag extends the selection
     startClient = { x: e.clientX, y: e.clientY };
-    positionRect(e.clientX, e.clientY, e.clientX, e.clientY);
-    rect.style.display = "block";
+    if (mode === "lasso") {
+      var startPt = clientToMapXY(e.clientX, e.clientY);
+      lassoPoints = [startPt.x, startPt.y];
+      lassoLastScreen = { x: e.clientX, y: e.clientY };
+      lassoMovedFar = false;
+      syncMapCursor();
+      syncHint();
+      notifyPlacementChanged();
+    } else {
+      positionRect(e.clientX, e.clientY, e.clientX, e.clientY);
+      rect.style.display = "block";
+    }
     e.preventDefault();
   });
 
@@ -855,16 +1583,103 @@ var SelectionTool = {};
     if (!selecting) {
       return;
     }
+    if (mode === "lasso") {
+      if (!lassoLastScreen) {
+        return;
+      }
+      if (!lassoMovedFar
+          && (Math.abs(e.clientX - startClient.x) >= MIN_DRAG_PX
+              || Math.abs(e.clientY - startClient.y) >= MIN_DRAG_PX)) {
+        lassoMovedFar = true;
+      }
+      var dist = Math.hypot(e.clientX - lassoLastScreen.x, e.clientY - lassoLastScreen.y);
+      if (dist >= LASSO_SAMPLE_PX) {
+        var pt = clientToMapXY(e.clientX, e.clientY);
+        lassoPoints.push(pt.x, pt.y);
+        lassoLastScreen = { x: e.clientX, y: e.clientY };
+        updateLassoPreview();
+      }
+      return;
+    }
     positionRect(startClient.x, startClient.y, e.clientX, e.clientY);
   });
 
   document.addEventListener("mouseup", function(e) {
-    if (!selecting || e.button !== 2) {
+    if (e.button !== 2) {
+      return;
+    }
+    if (mode === "polygon" && polyRightDown) {
+      var down = polyRightDown;
+      polyRightDown = null;
+      if (Math.abs(e.clientX - down.x) < MIN_DRAG_PX
+          && Math.abs(e.clientY - down.y) < MIN_DRAG_PX) {
+        if (polyPoints.length > 0) {
+          undoPolygonVertex();
+        } else {
+          maybeShowContextMenu(e.clientX, e.clientY);
+        }
+      }
+      return;
+    }
+    if (!selecting) {
       return;
     }
     selecting = false;
+    if (mode === "lasso") {
+      finishLassoSelection({ x: e.clientX, y: e.clientY }, selectingAdditive);
+      notifyPlacementChanged();
+      return;
+    }
     rect.style.display = "none";
     finishSelection(startClient, { x: e.clientX, y: e.clientY }, selectingAdditive);
+  });
+
+  if (modeRectBtn) {
+    modeRectBtn.addEventListener("click", function() { setMode("rect"); });
+  }
+  if (modeLassoBtn) {
+    modeLassoBtn.addEventListener("click", function() { setMode("lasso"); });
+  }
+  if (modePolyBtn) {
+    modePolyBtn.addEventListener("click", function() { setMode("polygon"); });
+  }
+
+  UI.onEscape(UI.LAYER.placement, function() {
+    if ((window.EditorTool && EditorTool.isPlacing && EditorTool.isPlacing())
+        || (window.NetworkTool && NetworkTool.isPicking && NetworkTool.isPicking())) {
+      return false;
+    }
+    if (selecting && mode === "lasso") {
+      cancelLassoDrag();
+      return true;
+    }
+    if (mode === "polygon" && polyPoints.length > 0) {
+      clearPolygonDraft();
+      return true;
+    }
+    if (mode !== "rect") {
+      setMode("rect");
+      return true;
+    }
+    return false;
+  });
+
+  document.addEventListener("keydown", function(e) {
+    if (mode !== "polygon" || visitFrozen() || UI.anyDialogOpen()) {
+      return;
+    }
+    var target = e.target;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA"
+        || target.tagName === "SELECT" || target.isContentEditable)) {
+      return;
+    }
+    if (e.key === "Enter" && polyPoints.length >= 6) {
+      e.preventDefault();
+      closeAndCommitPolygon(e.ctrlKey || e.metaKey);
+    } else if (e.key === "Backspace" && polyPoints.length > 0) {
+      e.preventDefault();
+      undoPolygonVertex();
+    }
   });
 
   // ---- Ctrl+A: select everything ------------------------------------------
@@ -1046,18 +1861,55 @@ var SelectionTool = {};
   };
 
   SelectionTool.isSelecting = function() {
-    return selecting;
+    return selecting || polyPoints.length > 0;
+  };
+
+  SelectionTool.isPolygonMode = function() {
+    return mode === "polygon" && available && !inputSuspended;
+  };
+
+  SelectionTool.setMode = setMode;
+  SelectionTool.syncHint = syncHint;
+
+  SelectionTool.setAvailable = function(on) {
+    available = !!on;
+    if (!available) {
+      setMode("rect");
+    } else if (mode === "polygon" && !inputSuspended) {
+      bindPolygonEvents();
+    }
+    syncModeBar();
+    syncMapCursor();
+    syncHint();
+  };
+
+  SelectionTool.cancelInteractive = function() {
+    cancelLassoDrag();
+    if (mode === "polygon") {
+      setMode("rect");
+    } else {
+      syncHint();
+    }
   };
 
   SelectionTool.suspendInput = function(on) {
     inputSuspended = !!on;
-    if (inputSuspended && selecting) {
-      selecting = false;
-      rect.style.display = "none";
+    if (inputSuspended) {
+      cancelLassoDrag();
+      clearPolygonDraft();
+      unbindPolygonEvents();
+    } else if (mode === "polygon" && available) {
+      bindPolygonEvents();
     }
+    syncMapCursor();
+    syncHint();
   };
 
   SelectionTool.collectInBox = collectInBox;
+  SelectionTool.collectInPolygon = collectInPolygon;
+  SelectionTool.pointInPolygon = pointInPolygon;
+  SelectionTool.polygonClipIntervals = polygonClipIntervals;
+  SelectionTool.polygonBounds = polygonBounds;
   SelectionTool.isSelectableLineBucket = isSelectableLineBucket;
   SelectionTool.recordKey = recordKey;
   SelectionTool.recordZ = recordZ;
@@ -1088,7 +1940,15 @@ var SelectionTool = {};
   // ids belong to the old save's buckets, so drop it.
   SelectionTool.reset = function() {
     inputSuspended = false;
+    cancelLassoDrag();
+    clearPolygonDraft();
     clearSelection();
     closeModal();
+    if (mode === "polygon" && available) {
+      bindPolygonEvents();
+    }
+    syncModeBar();
+    syncMapCursor();
+    syncHint();
   };
 })();

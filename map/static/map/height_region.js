@@ -20,6 +20,22 @@ var HeightRegion = (function() {
     return { min: band.min, max: band.max };
   }
 
+  function copyPoly(poly) {
+    return validPoly(poly) ? poly.slice() : null;
+  }
+
+  function validPoly(poly) {
+    if (!Array.isArray(poly) || poly.length < 6 || poly.length % 2 !== 0) {
+      return false;
+    }
+    for (var i = 0; i < poly.length; i++) {
+      if (typeof poly[i] !== "number" || !isFinite(poly[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function copyCommitted() {
     if (!committed) {
       return null;
@@ -29,6 +45,7 @@ var HeightRegion = (function() {
       revision: committed.revision,
       rectMapPx: copyRect(committed.rectMapPx),
       cutZM: copyBand(committed.cutZM),
+      polygonMapPx: copyPoly(committed.polygonMapPx),
     };
   }
 
@@ -55,7 +72,7 @@ var HeightRegion = (function() {
     getCommitted: function() {
       return copyCommitted();
     },
-    commitRectangle: function(rectMapPx, initialCutZM, saveEpoch) {
+    commitRectangle: function(rectMapPx, initialCutZM, saveEpoch, polygonMapPx) {
       if (!finiteRect(rectMapPx) || !finiteBand(initialCutZM) || !isFinite(saveEpoch)) {
         return;
       }
@@ -65,6 +82,7 @@ var HeightRegion = (function() {
         revision: revision,
         rectMapPx: copyRect(rectMapPx),
         cutZM: copyBand(initialCutZM),
+        polygonMapPx: copyPoly(polygonMapPx),
       };
     },
     commitBand: function(cutZM) {
@@ -80,6 +98,7 @@ var HeightRegion = (function() {
       }
       bump();
       committed.rectMapPx = copyRect(rectMapPx);
+      committed.polygonMapPx = null;
     },
     clear: function(reason) {
       if (!committed) {

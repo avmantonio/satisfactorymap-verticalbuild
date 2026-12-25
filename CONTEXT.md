@@ -63,7 +63,7 @@ Whether an already-loaded occupant is drawn inside the 3D visit. Layer filters a
 _Avoid_: membership, Selection, isolation volume
 
 **Admission count**:
-How many unique occupants the isolation volume would admit to the 3D extract. One per building or path actor. The 8,000 cap is this count, not an FPS or memory guarantee.
+How many unique occupants the isolation volume would admit to the 3D extract. One per building or path actor. Admission enforces a weighted complexity budget of 24,000 units (structural: 1, logistics/paths/unknown: 3, heavy machinery: 6) and a hard cap of 24,000 occupants, not an FPS or memory guarantee.
 _Avoid_: vertex count, GPU megabytes, wasm heap, FPS budget
 
 **Height grid**:

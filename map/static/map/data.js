@@ -191,6 +191,9 @@
     FindItem.build(payload);
     Progression.build(payload);
     SelectionTool.reset();
+    if (SelectionTool.setAvailable) {
+      SelectionTool.setAvailable(true);
+    }
     showGameSettings(payload.gameSettings);
     // Widen the pan limits if this save builds outside the vanilla map
     // (mods allow it); recomputed per payload so an edit that deletes the
@@ -235,6 +238,9 @@
     Tooltip.hide();
     MapApp.setHighlight(null, null);
     SelectionTool.reset();
+    if (SelectionTool.setAvailable) {
+      SelectionTool.setAvailable(false);
+    }
     EditorTool.onSaveClosed();
     Filters.clear();
     Altitude.clear();

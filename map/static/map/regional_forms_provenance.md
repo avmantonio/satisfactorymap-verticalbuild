@@ -26,8 +26,8 @@ box, reserve, trace or marker fallback.
 | Full-frame glazing | `Build_Wall_Window_Thin_8x4_01_C`. | Simplified outer frame and glazing. Other window patterns are not guessed into this recipe. |
 | Pillars/barriers | No family model currently registered. | Wiki thumbnails show distinct solid/frame pillars and low/high/road barriers, but do not establish all actor-local dimensions/pivots. They remain on reserve or named-box fallback. |
 | Conveyor/pipeline supports and power poles | No family model currently registered. | Wiki provides selected height/footprint data and representative images, but adjustable/stacked instances and actor-local pivots/orientations have not been verified from saves. No belt, pipe, wire or support-chain connections are fabricated. |
-| Conveyor belts Mk.1–Mk.6 | Saved clipped path fragments, with an approximate shared cross-section. | Surfaces follow saved centreline samples; the estimated cross-section is not connectivity or flow validation. Disjoint fragments are never joined. |
-| Conveyor lifts Mk.1–Mk.6 | No model registered. | `mTopTransform` is absent from the current regional contract. `lift.js` remains an unregistered study; example heights/head rotations are never used in live scenes. |
+| Conveyor belts Mk.1–Mk.6 | Six procedural sections measured from the 2 m LOD0 meshes. | Saved Hermite bends are sampled before clipping. Chevrons indicate transport direction, independent of item motion. Disjoint fragments are never joined. |
+| Conveyor lifts Mk.1–Mk.6 | R4 modular GLBs or procedural fallback. | `mTopTransform` positions the heads. Only reciprocal saved links to admitted actors can add a sleeve. See `docs/regional-glb-models.md`. |
 
 Other pre-existing authored studies (production/logistics cues) remain exact-class
 assignments in the registry and outside the new family rollout decision. Their

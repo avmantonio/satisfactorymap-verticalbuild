@@ -2452,6 +2452,9 @@ var MapApp = {};
       if (window.NetworkTool && NetworkTool.isPicking()) {
         return; // The click adds (or removes) a network point (see network.js).
       }
+      if (window.SelectionTool && SelectionTool.isPolygonMode && SelectionTool.isPolygonMode()) {
+        return; // Polygon selection mode owns map clicks (see selection.js).
+      }
       if (e.originalEvent && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) {
         // Ctrl+click toggles the object in/out of the selection instead of
         // pinning a tooltip (see selection.js).

@@ -385,12 +385,18 @@ var NetworkTool = {};
 
   function setPicking(on) {
     picking = on;
+    if (picking && window.SelectionTool && SelectionTool.cancelInteractive) {
+      SelectionTool.cancelInteractive();
+    }
     if (open) {
       ensureDom();
       dom.pickBtn.classList.toggle("active", picking);
       dom.hint.style.display = picking ? "block" : "none";
       document.getElementById("map").style.cursor = picking ? "crosshair" : "";
       positionHint();
+    }
+    if (window.SelectionTool && SelectionTool.syncHint) {
+      SelectionTool.syncHint();
     }
   }
 

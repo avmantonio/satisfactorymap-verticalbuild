@@ -184,10 +184,12 @@ then `clearance`, then `adaptiveLength` for whichever is non-empty.
      box is rotated so its Z span (~0-400) is the beam's *length* direction,
      not height. The extractor deliberately does NOT remap axes itself --
      consumers apply the quaternion (see `box_xy_ranges` in
-     `rust_parser/core/src/mapdata/geometry.rs`). Boxes with a
-     `RelativeTransform` *translation* are still stored relative to their own
-     center: the translation is not captured, since footprints render
-     centered on the actor anyway.
+     `rust_parser/core/src/mapdata/geometry.rs`).
+   - A box may also carry `translation` (`{x, y, z}` in cm, omitted when zero)
+     and `scale` (`{x, y, z}`, omitted when `(1, 1, 1)`) from `RelativeTransform`.
+     The 3D regional scene applies `rotate(scale * p) + translation` to put each
+     box into actor-local space; 2D map footprints ignore `translation` because
+     they render centered on the actor.
    - Some buildables have more than one clearance box (list, not single dict)
      if the game defines multiple soft-clearance volumes for that piece.
    - Some buildables have `clearance: []` (empty) -- no clearance data in

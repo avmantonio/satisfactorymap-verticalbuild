@@ -74,8 +74,14 @@ export function makeHalfFoundation(parts, heightM, key, finishName) {
   sideMesh.quad([x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], unitUv);
   sideMesh.quad([x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], unitUv);
   sideMesh.quad([x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], unitUv);
-  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
-  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, h), geometry: sideMesh.geometry() });
+  const topGeom = topMesh.geometry();
+  const sideGeom = sideMesh.geometry();
+  // Saves place the 4 m side along actor X (origin offset 2 m from the
+  // tile grid on that axis), so the 8 m length runs along actor Y.
+  topGeom.rotateY(Math.PI / 2);
+  sideGeom.rotateY(Math.PI / 2);
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topGeom });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, h), geometry: sideGeom });
 }
 
 // Empirical shape study: current 1.2.5 build-menu renders show a flat rear
@@ -150,8 +156,17 @@ function buildQuarterPipe(parts, kind = 'straight', inverted = false, height = 4
     const outline = [[-4, -4], [4, -4], ...z.slice(1).map(v => [4, v]), [-4, 4], ...z.slice(1, -1).reverse().map(v => [-4, v])];
     closeBoundary(sideMesh, outline, top, bottom, height);
   }
-  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
-  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideMesh.geometry() });
+  const topGeom = topMesh.geometry();
+  const sideGeom = sideMesh.geometry();
+  // Actor frames from save placements and game icons: the straight pair
+  // and the inverted outer run along actor X / disc centre actor SW;
+  // inner, outer and inverted-inner already sit in their actor frames.
+  if (kind === 'straight' || (kind === 'outer' && inverted)) {
+    topGeom.rotateY(Math.PI / 2);
+    sideGeom.rotateY(Math.PI / 2);
+  }
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topGeom });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideGeom });
 }
 
 function normalHeight(x, z, kind, height) {
@@ -200,8 +215,18 @@ function extension(parts, type, height, key, footprint, finishName) {
   topMesh.cap(outline, top, [0, 1, 0], planUv);
   topMesh.cap(outline, bottom, [0, -1, 0], planUv);
   closeBoundary(sideMesh, outline, top, bottom, height);
-  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topMesh.geometry() });
-  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideMesh.geometry() });
+  const topGeom = topMesh.geometry();
+  const sideGeom = sideMesh.geometry();
+  // Inner extension's bite sits at actor NE in saves (top-level
+  // foundations only along actor W/S edges). The outer extension's disc
+  // centre sits at actor SW so its curved face continues the cylinder
+  // formed with the inverted-outer pieces.
+  if (type === 'innerExtension' || type === 'outerExtension') {
+    topGeom.rotateY(Math.PI / 2);
+    sideGeom.rotateY(Math.PI / 2);
+  }
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: topGeom });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: sideGeom });
 }
 function closeBoundary(mesh, outline, top, bottom, height) {
   const vY = (p) => Math.max(0, Math.min(1, p[1] / height));

@@ -26,6 +26,7 @@ var RegionalViewer = (function() {
   var unsubVisibility = null;
   var occupants = null;
   var visitModel = null;
+  var polygonExcludedIds = null;
   var queryDrain = Promise.resolve();
   var lastWasmSample = { unavailable: "not sampled" };
   var railFrozen = false;
@@ -78,6 +79,7 @@ var RegionalViewer = (function() {
         maxY: region.rectMapPx.maxY,
       },
       cutZM: { min: region.cutZM.min, max: region.cutZM.max },
+      polygonMapPx: region.polygonMapPx ? region.polygonMapPx.slice() : null,
     };
   }
 
@@ -329,11 +331,93 @@ var RegionalViewer = (function() {
     return mask;
   }
 
+  function computePolygonExcludedIds(model, flatPoly) {
+    if (!flatPoly || flatPoly.length < 6 || !model || !model.occupants
+        || !window.EditorTool || !EditorTool.worldToMapPx
+        || !window.SelectionTool || !SelectionTool.pointInPolygon) {
+      return null;
+    }
+    var ox = model.originM ? model.originM[0] : 0;
+    var oy = model.originM ? model.originM[1] : 0;
+    var fragmentsByOwner = null;
+    var frags = model.fragments;
+    var verts = model.vertices;
+    if (frags && verts && frags.length) {
+      fragmentsByOwner = new Map();
+      for (var fi = 0; fi < frags.length; fi += 4) {
+        var owner = frags[fi];
+        var list = fragmentsByOwner.get(owner);
+        if (!list) {
+          list = [];
+          fragmentsByOwner.set(owner, list);
+        }
+        list.push(frags[fi + 1], frags[fi + 2]);
+      }
+    }
+    var excluded = new Set();
+    var occs = model.occupants;
+    var poses = model.poses;
+    var clipFn = SelectionTool.polygonClipIntervals;
+    for (var i = 0; i < occs.length; i++) {
+      var occ = occs[i];
+      var inside = false;
+      if (occ.recordKind === "path" && occ.pathState === "linear" && fragmentsByOwner) {
+        var runs = fragmentsByOwner.get(i);
+        if (runs) {
+          for (var ri = 0; ri < runs.length && !inside; ri += 2) {
+            var first = runs[ri];
+            var count = runs[ri + 1];
+            var prevPx = null;
+            for (var vi = 0; vi < count; vi++) {
+              var vb = (first + vi) * 9;
+              var curPx = EditorTool.worldToMapPx((verts[vb] + ox) * 100, (verts[vb + 1] + oy) * 100);
+              if (SelectionTool.pointInPolygon(curPx[0], curPx[1], flatPoly)) {
+                inside = true;
+                break;
+              }
+              if (prevPx && clipFn
+                  && clipFn(prevPx[0], prevPx[1], curPx[0], curPx[1], flatPoly).length > 0) {
+                inside = true;
+                break;
+              }
+              prevPx = curPx;
+            }
+          }
+        }
+      } else {
+        var wx, wy;
+        if (occ.topTransform && occ.topTransform.translationM) {
+          wx = occ.topTransform.translationM[0];
+          wy = occ.topTransform.translationM[1];
+        } else if (poses && poses.length >= (i + 1) * 16) {
+          wx = poses[i * 16] + ox;
+          wy = poses[i * 16 + 1] + oy;
+        } else {
+          inside = true;
+        }
+        if (!inside && typeof wx === "number" && typeof wy === "number") {
+          var p = EditorTool.worldToMapPx(wx * 100, wy * 100);
+          inside = SelectionTool.pointInPolygon(p[0], p[1], flatPoly);
+        }
+      }
+      if (!inside) {
+        excluded.add(occ.id);
+      }
+    }
+    return excluded;
+  }
+
   function booleanMask(model) {
-    return adapterVisibilityMask(
+    var mask = adapterVisibilityMask(
       Filters.resolveRegionalVisibility(model.occupants),
       model.occupants
     );
+    if (polygonExcludedIds && polygonExcludedIds.size) {
+      polygonExcludedIds.forEach(function(id) {
+        mask[id] = false;
+      });
+    }
+    return mask;
   }
 
   function loadedZFromModel(model) {
@@ -431,6 +515,7 @@ var RegionalViewer = (function() {
     host = null;
     occupants = null;
     visitModel = null;
+    polygonExcludedIds = null;
   }
 
   function releaseVisitResources() {
@@ -678,6 +763,7 @@ var RegionalViewer = (function() {
       return;
     }
     releaseTypes = Filters.registerRegionalTypes(model.types || []);
+    polygonExcludedIds = computePolygonExcludedIds(model, snapshot && snapshot.region ? snapshot.region.polygonMapPx : null);
     var mask;
     try {
       mask = booleanMask(model);
@@ -761,7 +847,10 @@ var RegionalViewer = (function() {
       hideLeaflet(false);
       throw error;
     }
-    releaseRegionalCounts = Filters.beginRegionalCountView(model.types || [], model.occupants || []);
+    var countedOccupants = (polygonExcludedIds && polygonExcludedIds.size)
+      ? (model.occupants || []).filter(function(occ) { return !polygonExcludedIds.has(occ.id); })
+      : (model.occupants || []);
+    releaseRegionalCounts = Filters.beginRegionalCountView(model.types || [], countedOccupants);
     announce("");
     syncChrome();
     unsubVisibility = Filters.onVisibilityChanged(onVisibilityChanged);

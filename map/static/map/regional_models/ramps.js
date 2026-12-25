@@ -98,8 +98,17 @@ function buildRamp(parts, type, height, key, finishName) {
     pushQuad(sdPos, sdUv, rb0, rt0, rt1, rb1, [v0, vY(rb0)], [v0, vY(rt0)], [v1, vY(rt1)], [v1, vY(rb1)]);
   }
 
-  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: makeGeom(tbPos, tbUv) });
-  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: makeGeom(sdPos, sdUv) });
+  // Save-verified actor frames: straight/double/inverted slopes ascend
+  // toward actor -X (authored -X after this turn); cornerDown and its
+  // inverted pair keep the authored frame (high/thin corner actor SE).
+  const gTb = makeGeom(tbPos, tbUv);
+  const gSd = makeGeom(sdPos, sdUv);
+  if (type === 'slope' || type === 'double' || type === 'inverted') {
+    gTb.rotateY(-Math.PI / 2);
+    gSd.rotateY(-Math.PI / 2);
+  }
+  parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: gTb });
+  parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: gSd });
 }
 
 function buildUpCorner(parts, height, inverted, key, finishName) {
@@ -132,8 +141,14 @@ function buildUpCorner(parts, height, inverted, key, finishName) {
     pushTri(sdPos, sdUv, la, ub, ua, [0, la[1] / height], [1, ub[1] / height], [0, ua[1] / height], out);
   }
 
-  const gTb = makeGeom(tbPos, tbUv); gTb.rotateY(Math.PI);
-  const gSd = makeGeom(sdPos, sdUv); gSd.rotateY(Math.PI);
+  // The two up corners have different actor frames in saves: the normal
+  // one's high corner is actor NW; the inverted one's right-angle (thin)
+  // corner is actor SW (legs along actor W and S edges).
+  const gTb = makeGeom(tbPos, tbUv);
+  const gSd = makeGeom(sdPos, sdUv);
+  const rotY = inverted ? -Math.PI / 2 : Math.PI;
+  gTb.rotateY(rotY);
+  gSd.rotateY(rotY);
   parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry: gTb });
   parts.push({ key: cfg.sideKey, texture: sideTextureFor(cfg, height), geometry: gSd });
 }
@@ -144,8 +159,10 @@ function buildStair(parts, height, key, finishName) {
   const run = W / steps;
   for (let i = 0; i < steps; i++) {
     const rise = height * (i + 1) / steps;
+    // Steps ascend toward actor -X, like the straight ramp (rotateY(-90)
+    // turns the authored +Z rise onto authored -X).
     const geometry = new T.BoxGeometry(W, rise, run)
-      .translate(0, rise / 2, -W / 2 + (i + .5) * run).rotateY(Math.PI);
+      .translate(0, rise / 2, -W / 2 + (i + .5) * run).rotateY(-Math.PI / 2);
     parts.push({ key: cfg.topKey, texture: 'foundation-' + cfg.finish + '-top', geometry });
   }
 }

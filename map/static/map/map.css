@@ -1383,6 +1383,62 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   pointer-events: none;
 }
 
+/* Selection mode switcher (Rectangle / Freehand / Polygon). Uses .segmented
+   from ui.css; anchored to top-left of the visible map via margin-left rather
+   than left so grid alignment never keeps a stale used offset. */
+#selectionModeBar {
+  display: flex;
+  position: absolute;
+  top: var(--sp-3);
+  margin-left: calc(var(--dock-left-inset) + var(--sp-3));
+  justify-self: start;
+  z-index: 600;
+  background: var(--surface-2);
+  border-color: var(--border-popup);
+  box-shadow: var(--float-shadow);
+}
+
+#selectionModeBar[hidden],
+#selectionHint[hidden] {
+  display: none;
+}
+
+#selectionModeBar > .btn {
+  min-height: 26px;
+  padding: 0 var(--sp-2);
+}
+
+@media (max-width: 1180px) {
+  #selectionModeBar > .btn > span {
+    display: none;
+  }
+  #selectionModeBar > .btn {
+    width: 28px;
+    min-width: 28px;
+    padding: 0;
+  }
+}
+
+body.regional-viewer-active #selectionModeBar,
+body.regional-viewer-active #selectionHint {
+  display: none;
+}
+
+#selectionHint {
+  position: absolute;
+  bottom: 22px;
+  z-index: 600;
+  padding: 7px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-pill);
+  box-shadow: var(--float-shadow);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 /* Floating panel shown after a selection is made -- object count plus the
    "List objects" / "Total inventory" actions. Bottom-centre of the map so it
    never sits under the top bar or the just-drawn rectangle. */
@@ -3462,7 +3518,8 @@ body.height-view-side .leaflet-right {
   right: calc(var(--dock-right-inset) + var(--height-side-width));
 }
 
-body.height-view-side #selectionPanel {
+body.height-view-side #selectionPanel,
+body.height-view-side #selectionHint {
   margin-left: var(--dock-left-inset);
   margin-right: calc(var(--dock-right-inset) + var(--height-side-width));
 }

@@ -240,6 +240,9 @@ def run(page, check):
         if (distClose < 1) {
           fail('hec08-dolly-inside', JSON.stringify({ distClose, distHome, camClose }));
         }
+        if (camClose.minDistance > 2 || distClose >= distHome * 0.5) {
+          fail('hec08-dolly-detail', JSON.stringify({ distClose, distHome, camClose }));
+        }
 
         handle.dispose();
         handle.dispose();
@@ -291,6 +294,23 @@ def run(page, check):
           if (!panel.hidden) fail('stale selection after filter');
           press('pointerdown'); press('pointerup');
           if (calls.length !== 4 || calls[3] !== 'B' || !panel.textContent.includes('1 / 1')) fail('filtered instance mapping');
+          const beforeFocus = picker.inspect().camera;
+          panel.querySelector('[aria-label="Focus camera on selected object"]').click();
+          const afterFocus = picker.inspect().camera;
+          if (!(afterFocus.distance < beforeFocus.distance)) {
+            fail('focus-button-distance', JSON.stringify({ beforeFocus, afterFocus }));
+          }
+          picker.resetCamera();
+          const beforeDbl = picker.inspect().camera;
+          surface.dispatchEvent(new MouseEvent('dblclick', {
+            bubbles: true, cancelable: true, button: 0,
+            clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+          }));
+          const afterDbl = picker.inspect().camera;
+          if (!(afterDbl.distance < beforeDbl.distance)) {
+            fail('dblclick-focus-distance', JSON.stringify({ beforeDbl, afterDbl }));
+          }
+          picker.resetCamera();
           picker.setVisualZ({ min: 6, max: 8 });
           press('pointerdown'); press('pointerup');
           if (!panel.hidden || calls.length !== 4) fail('hidden by Z still selectable');

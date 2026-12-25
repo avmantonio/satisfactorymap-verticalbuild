@@ -348,17 +348,22 @@ function frameCornerRadius(frame) {
   return radius;
 }
 
-function syncPerspective(camera, distance, radius, maxDistance) {
-  const clearance = Math.max(0.5, distance - radius);
-  camera.near = Math.max(0.05, Math.min(distance * 0.05, clearance * 0.5));
-  camera.far = Math.max(camera.near * 20, (maxDistance || distance) + radius * 2);
+const DETAIL_MIN_DISTANCE_M = 1.5;
+
+function syncPerspective(camera, distance, radius) {
+  const clearance = distance - radius;
+  const near = clearance > 0.5
+    ? Math.min(distance * 0.04, clearance * 0.5)
+    : Math.min(distance * 0.04, 0.5);
+  camera.near = Math.max(0.1, near);
+  camera.far = Math.max(camera.near * 20, distance + radius * 3);
   camera.updateProjectionMatrix();
 }
 
 function limitOrbit(controls, dist, radius) {
-  const minDistance = Math.min(Math.max(radius * 1.15, 1), dist * 0.92);
+  const minDistance = Math.min(DETAIL_MIN_DISTANCE_M, dist * 0.92);
   controls.minDistance = minDistance;
-  controls.maxDistance = Math.max(dist * 6, minDistance * 2);
+  controls.maxDistance = Math.max(dist * 6, radius * 2, minDistance * 2);
   return minDistance;
 }
 
@@ -403,7 +408,7 @@ function fitCamera(camera, controls, frame, aspect) {
   camera.aspect = aspect;
   const radius = frameCornerRadius(frame);
   const minDistance = limitOrbit(controls, dist, radius);
-  syncPerspective(camera, dist, radius, controls.maxDistance);
+  syncPerspective(camera, dist, radius);
   controls.target.copy(target);
   controls.update();
   return { target: target.clone(), position: position.clone(), dist, radius, minDistance };
@@ -685,7 +690,7 @@ export async function createRegionalScene(options) {
     const help = document.createElement("p");
     help.className = "regionalSceneHelp";
     help.id = "regional-scene-help";
-    help.textContent = "Click an object for details. Click again to cycle nearby objects. Keyboard: arrows orbit, Shift+arrows pan, +/− dolly, Home reset. Keys apply only while the canvas is focused.";
+    help.textContent = "Click an object for details; double-click to focus and orbit there. Wheel zooms toward cursor. Keyboard: arrows orbit, Shift+arrows pan, +/− dolly, F focus selected, Home reset. Keys apply only while the canvas is focused.";
     const hudBody = document.createElement("div");
     hudBody.className = "regionalSceneHudBody";
     hudBody.appendChild(legend);
@@ -763,6 +768,7 @@ export async function createRegionalScene(options) {
     controls.enablePan = true;
     controls.enableRotate = true;
     controls.enableZoom = true;
+    controls.zoomToCursor = true;
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
       MIDDLE: THREE.MOUSE.PAN,
@@ -1179,13 +1185,61 @@ export async function createRegionalScene(options) {
         camera,
         camera.position.distanceTo(controls.target),
         radius,
-        controls.maxDistance,
       );
       controls.update();
     }
 
+    function focusCameraAt(point, radiusM, keepCloser) {
+      const target = new THREE.Vector3(point[0], point[1], point[2]);
+      const offset = camera.position.clone().sub(controls.target);
+      const currentDist = offset.length();
+      const dir = currentDist > 1e-6 ? offset.divideScalar(currentDist) : new THREE.Vector3(1, -1, 1).normalize();
+      const desired = THREE.MathUtils.clamp(
+        Math.max(radiusM * 2.8, controls.minDistance * 2),
+        controls.minDistance,
+        controls.maxDistance,
+      );
+      const nextDist = keepCloser && currentDist < desired ? currentDist : desired;
+      controls.target.copy(target);
+      camera.position.copy(target).add(dir.multiplyScalar(nextDist));
+      camera.lookAt(target);
+      if (home) {
+        syncPerspective(camera, nextDist, home.radius);
+      }
+      controls.update();
+      invalidate();
+    }
+
+    function focusRecord(record, hitPoint, keepCloser) {
+      if (!record) return;
+      const aabb = record.spatial && record.spatial.aabb;
+      if (aabb && aabb.min && aabb.max) {
+        const center = [
+          (aabb.min[0] + aabb.max[0]) / 2,
+          (aabb.min[1] + aabb.max[1]) / 2,
+          (aabb.min[2] + aabb.max[2]) / 2,
+        ];
+        const radiusM = Math.max(
+          1.5,
+          Math.hypot(aabb.max[0] - aabb.min[0], aabb.max[1] - aabb.min[1], aabb.max[2] - aabb.min[2]) / 2,
+        );
+        if (keepCloser && hitPoint) {
+          focusCameraAt([hitPoint.x, hitPoint.y, hitPoint.z], Math.min(radiusM, 6), true);
+        } else {
+          focusCameraAt(center, radiusM, false);
+        }
+        return;
+      }
+      if (hitPoint) {
+        focusCameraAt([hitPoint.x, hitPoint.y, hitPoint.z], 3, keepCloser);
+      } else if (record.pose) {
+        focusCameraAt([record.pose[0], record.pose[1], record.pose[2]], 3, keepCloser);
+      }
+    }
+
     const inspector = createInspector({ root, canvas, camera, scene, originZ: model.originM[2],
-      listen: (target, type, handler) => listen(ledger, target, type, handler), ledger, invalidate });
+      listen: (target, type, handler) => listen(ledger, target, type, handler), ledger, invalidate,
+      onFocus: focusRecord });
     function registerRanges(mesh) {
       const ranges = pickRanges(mesh);
       inspector.targets.set(mesh, ranges);
@@ -1374,7 +1428,6 @@ export async function createRegionalScene(options) {
           camera,
           camera.position.distanceTo(controls.target),
           home.radius,
-          controls.maxDistance,
         );
       }
       invalidate();
@@ -1395,6 +1448,8 @@ export async function createRegionalScene(options) {
       let handled = true;
       if (event.key === "Home") {
         handle.resetCamera();
+      } else if (event.key === "f" || event.key === "F") {
+        handled = inspector.focusCurrent();
       } else if (event.key === "+" || event.key === "=") {
         dollyBy(0.92);
       } else if (event.key === "-" || event.key === "_") {

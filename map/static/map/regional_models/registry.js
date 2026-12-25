@@ -325,6 +325,8 @@ const RAMP_DEFINITIONS = RAMP_FIGURES.flatMap((figure) => figure.finishes.flatMa
   Object.keys(finish.byHeight).map((height) => ({
     id: figure.id + '-' + finish.suffix + '-' + height + 'm',
     make:(parts) => figure.make(parts, Number(height), finish.key, finish.suffix),
+    // Saved foundation-family pieces pivot at mid-height, like foundations.
+    anchorM:[0,0,-Number(height) / 2],
     sizeKind:'named-box',
     classes:finish.byHeight[height],
   }))));
@@ -367,6 +369,7 @@ const QUARTER_DEFINITIONS = [
   ].flatMap((finish) => [1, 2, 4].map((h) => ({
     id:'quarter-extension-inner-' + finish.suffix + '-' + h + 'm',
     make:(parts) => makeQuarterExtensionInner(parts, h, finish.key, finish.suffix),
+    anchorM:[0,0,-h/2],
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddleInCorner_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_8x' + h + '_C'],
   }))),
@@ -377,6 +380,7 @@ const QUARTER_DEFINITIONS = [
   ].flatMap((finish) => [1, 2, 4].map((h) => ({
     id:'quarter-extension-outer-' + finish.suffix + '-' + h + 'm',
     make:(parts) => makeQuarterExtensionOuter(parts, h, finish.key, finish.suffix),
+    anchorM:[0,0,-h/2],
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddleOutCorner_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_4x' + h + '_C'],
   }))),
@@ -391,7 +395,9 @@ const QUARTER_DEFINITIONS = [
     sizeKind:'named-box',
     classes:['Build_QuarterPipeMiddle_' + (finish.suffix === 'ficsit' ? 'Ficsit' : finish.suffix === 'polished' ? 'PolishedConcrete' : finish.suffix.charAt(0).toUpperCase() + finish.suffix.slice(1)) + '_8x' + h + '_C'],
   }))),
-];
+// Curved quarter pieces are 4 m tall and pivot at mid-height in saves,
+// like foundations; extensions above carry their own per-height anchor.
+].map((d) => d.anchorM ? d : { ...d, anchorM:[0,0,-2] });
 
 const MODEL_DEFINITIONS = [
   { id:'smelter-cue', make:smelter, classes:['Build_SmelterMk1_C'] },

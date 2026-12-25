@@ -130,7 +130,12 @@ var HeightView = {};
     if (!isolation || !window.HeightRegion) {
       return;
     }
-    HeightRegion.commitRectangle(isolation, { min: band.min, max: band.max }, currentSaveEpoch());
+    HeightRegion.commitRectangle(
+      isolation,
+      { min: band.min, max: band.max },
+      currentSaveEpoch(),
+      isolation.polygon || null
+    );
   }
 
   function persistBand() {
@@ -166,6 +171,41 @@ var HeightView = {};
 
   function inRect(x, y, box) {
     return x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+  }
+
+  function inIsolationXY(x, y) {
+    if (!isolation) {
+      return true;
+    }
+    if (!inRect(x, y, isolation)) {
+      return false;
+    }
+    if (isolation.polygon && window.SelectionTool && SelectionTool.pointInPolygon) {
+      return SelectionTool.pointInPolygon(x, y, isolation.polygon);
+    }
+    return true;
+  }
+
+  function chordClipIntervals(x0, y0, x1, y1) {
+    if (!isolation) {
+      return [{ t0: 0, t1: 1 }];
+    }
+    var boxClip = clipChordT(x0, y0, x1, y1, isolation);
+    if (!boxClip) {
+      return [];
+    }
+    if (isolation.polygon && window.SelectionTool && SelectionTool.polygonClipIntervals) {
+      return SelectionTool.polygonClipIntervals(x0, y0, x1, y1, isolation.polygon);
+    }
+    return [boxClip];
+  }
+
+  function flatPolyToLatLngs(flatPoly) {
+    var out = [];
+    for (var i = 0; i < flatPoly.length; i += 2) {
+      out.push([flatPoly[i + 1], flatPoly[i]]);
+    }
+    return out;
   }
 
   // Clearance Z is often origin-centered like XY (±H/2). Drawing that
@@ -253,13 +293,15 @@ var HeightView = {};
     if (!zSpanHitsBand(z0, z1, cap)) {
       return false;
     }
-    var clip = clipChordT(x0, y0, x1, y1, isolation);
-    if (!clip) {
-      return false;
+    var spans = chordClipIntervals(x0, y0, x1, y1);
+    for (var i = 0; i < spans.length; i++) {
+      var za = z0 + (z1 - z0) * spans[i].t0;
+      var zb = z0 + (z1 - z0) * spans[i].t1;
+      if (zSpanHitsBand(za, zb, cap)) {
+        return true;
+      }
     }
-    var za = z0 + (z1 - z0) * clip.t0;
-    var zb = z0 + (z1 - z0) * clip.t1;
-    return zSpanHitsBand(za, zb, cap);
+    return false;
   }
 
   // Shrink [t0, t1] to the parameters whose interpolated Z lies in the cap.
@@ -305,20 +347,21 @@ var HeightView = {};
     return { t0: a, t1: b };
   }
 
-  // t interval of the chord that is inside the isolation rect and the
+  // t intervals of the chord that are inside the isolation region and the
   // altitude cap. No isolation means the whole chord is in XY.
-  function chordInsideT(x0, y0, z0, x1, y1, z1, cap) {
-    var t0 = 0;
-    var t1 = 1;
-    if (isolation) {
-      var clip = clipChordT(x0, y0, x1, y1, isolation);
-      if (!clip) {
-        return null;
-      }
-      t0 = clip.t0;
-      t1 = clip.t1;
+  function chordInsideSpans(x0, y0, z0, x1, y1, z1, cap) {
+    var xySpans = chordClipIntervals(x0, y0, x1, y1);
+    if (!xySpans.length) {
+      return [];
     }
-    return clipSpanToCap(z0, z1, t0, t1, cap);
+    var out = [];
+    for (var i = 0; i < xySpans.length; i++) {
+      var clipped = clipSpanToCap(z0, z1, xySpans[i].t0, xySpans[i].t1, cap);
+      if (clipped) {
+        out.push(clipped);
+      }
+    }
+    return out;
   }
 
   // Straight chords of a polyline. Stride >= 7 is the same cubic as
@@ -390,7 +433,7 @@ var HeightView = {};
       if (!isFinite(lx) || !isFinite(ly) || !isFinite(lz)) {
         continue;
       }
-      if (isolation && !inRect(lx, ly, isolation)) {
+      if (!inIsolationXY(lx, ly)) {
         continue;
       }
       if (!inAltitude(lz, cap)) {
@@ -399,12 +442,11 @@ var HeightView = {};
       take(lz);
     }
     forEachChord(line, stride, function(x0, y0, z0, x1, y1, z1) {
-      var span = chordInsideT(x0, y0, z0, x1, y1, z1, cap);
-      if (!span) {
-        return;
+      var spans = chordInsideSpans(x0, y0, z0, x1, y1, z1, cap);
+      for (var i = 0; i < spans.length; i++) {
+        take(z0 + (z1 - z0) * spans[i].t0);
+        take(z0 + (z1 - z0) * spans[i].t1);
       }
-      take(z0 + (z1 - z0) * span.t0);
-      take(z0 + (z1 - z0) * span.t1);
     });
     if (!any) {
       return null;
@@ -426,33 +468,36 @@ var HeightView = {};
       open = false;
     }
     forEachChord(line, stride, function(x0, y0, z0, x1, y1, z1) {
-      var span = chordInsideT(x0, y0, z0, x1, y1, z1, cap);
-      if (!span) {
+      var spans = chordInsideSpans(x0, y0, z0, x1, y1, z1, cap);
+      if (!spans.length) {
         brk();
         return;
       }
-      var ax = x0 + (x1 - x0) * span.t0;
-      var ay = y0 + (y1 - y0) * span.t0;
-      var az = z0 + (z1 - z0) * span.t0;
-      var bx = x0 + (x1 - x0) * span.t1;
-      var by = y0 + (y1 - y0) * span.t1;
-      var bz = z0 + (z1 - z0) * span.t1;
-      if (open) {
-        var dx = ax - lx;
-        var dy = ay - ly;
-        var dz = az - lz;
-        if (dx * dx + dy * dy > 1e-4 || dz * dz > 1e-4) {
+      for (var i = 0; i < spans.length; i++) {
+        var span = spans[i];
+        var ax = x0 + (x1 - x0) * span.t0;
+        var ay = y0 + (y1 - y0) * span.t0;
+        var az = z0 + (z1 - z0) * span.t0;
+        var bx = x0 + (x1 - x0) * span.t1;
+        var by = y0 + (y1 - y0) * span.t1;
+        var bz = z0 + (z1 - z0) * span.t1;
+        if (open) {
+          var dx = ax - lx;
+          var dy = ay - ly;
+          var dz = az - lz;
+          if (dx * dx + dy * dy > 1e-4 || dz * dz > 1e-4) {
+            brk();
+          }
+        }
+        emit(ax, ay, az);
+        emit(bx, by, bz);
+        lx = bx;
+        ly = by;
+        lz = bz;
+        open = true;
+        if (span.t1 < 1 - 1e-8) {
           brk();
         }
-      }
-      emit(ax, ay, az);
-      emit(bx, by, bz);
-      lx = bx;
-      ly = by;
-      lz = bz;
-      open = true;
-      if (span.t1 < 1 - 1e-8) {
-        brk();
       }
     });
   }
@@ -474,7 +519,7 @@ var HeightView = {};
         if (!isFinite(lx) || !isFinite(ly) || !isFinite(lz)) {
           continue;
         }
-        if (inRect(lx, ly, isolation) && inAltitude(lz, cap)
+        if (inIsolationXY(lx, ly) && inAltitude(lz, cap)
             && lz >= band.min && lz <= band.max) {
           return true;
         }
@@ -707,8 +752,10 @@ var HeightView = {};
     if (!isolation) {
       return [];
     }
-    var records = SelectionTool.collectInBox(
-      isolation.minX, isolation.maxX, isolation.minY, isolation.maxY);
+    var records = isolation.polygon && SelectionTool.collectInPolygon
+      ? SelectionTool.collectInPolygon(isolation.polygon)
+      : SelectionTool.collectInBox(
+          isolation.minX, isolation.maxX, isolation.minY, isolation.maxY);
     appendCrossingLines(records);
     return records;
   }
@@ -1068,17 +1115,32 @@ var HeightView = {};
     if (!isolation || !MapApp.map) {
       return;
     }
-    isolationRect = L.rectangle(
-      [[isolation.minY, isolation.minX], [isolation.maxY, isolation.maxX]],
-      {
-        color: "#5ba3e0",
-        weight: 1.5,
-        fillColor: "#5ba3e0",
-        fillOpacity: 0.08,
-        interactive: false,
-        pane: "overlayPane",
-      }
-    );
+    if (isolation.polygon) {
+      isolationRect = L.polygon(
+        flatPolyToLatLngs(isolation.polygon),
+        {
+          color: "#5ba3e0",
+          weight: 1.5,
+          fillColor: "#5ba3e0",
+          fillOpacity: 0.08,
+          fillRule: "evenodd",
+          interactive: false,
+          pane: "overlayPane",
+        }
+      );
+    } else {
+      isolationRect = L.rectangle(
+        [[isolation.minY, isolation.minX], [isolation.maxY, isolation.maxX]],
+        {
+          color: "#5ba3e0",
+          weight: 1.5,
+          fillColor: "#5ba3e0",
+          fillOpacity: 0.08,
+          interactive: false,
+          pane: "overlayPane",
+        }
+      );
+    }
     isolationRect.addTo(MapApp.map);
   }
 
@@ -1097,10 +1159,22 @@ var HeightView = {};
       showIsolationRect();
       return;
     }
-    isolationRect.setBounds([
-      [isolation.minY, isolation.minX],
-      [isolation.maxY, isolation.maxX],
-    ]);
+    if (isolation.polygon) {
+      if (typeof isolationRect.setLatLngs === "function" && !(isolationRect instanceof L.Rectangle)) {
+        isolationRect.setLatLngs(flatPolyToLatLngs(isolation.polygon));
+      } else {
+        showIsolationRect();
+      }
+      return;
+    }
+    if (isolationRect instanceof L.Rectangle) {
+      isolationRect.setBounds([
+        [isolation.minY, isolation.minX],
+        [isolation.maxY, isolation.maxX],
+      ]);
+    } else {
+      showIsolationRect();
+    }
   }
 
   function placingNow() {
@@ -1193,10 +1267,11 @@ var HeightView = {};
     if (!mapEdgeEls) {
       return;
     }
-    var showMap = !!(isolation && !placingNow());
+    var hasRectEdges = !!(isolation && !isolation.polygon);
+    var showMap = hasRectEdges && !placingNow();
     mapEdgeEls.wrap.style.display = showMap ? "block" : "none";
     if (cutA && cutA.alongStart) {
-      var showAlong = !!isolation;
+      var showAlong = hasRectEdges;
       cutA.alongStart.style.display = showAlong ? "block" : "none";
       cutA.alongEnd.style.display = showAlong ? "block" : "none";
       cutB.alongStart.style.display = showAlong ? "block" : "none";
@@ -1444,7 +1519,7 @@ var HeightView = {};
         if (!isFinite(lx) || !isFinite(ly) || !isFinite(lz)) {
           continue;
         }
-        if (isolation && !inRect(lx, ly, isolation)) {
+        if (!inIsolationXY(lx, ly)) {
           continue;
         }
         if (!inAltitude(lz, cap)) {
@@ -1455,13 +1530,12 @@ var HeightView = {};
       }
       if (!n) {
         forEachChord(line, stride, function(x0, y0, z0, x1, y1, z1) {
-          var span = chordInsideT(x0, y0, z0, x1, y1, z1, cap);
-          if (!span) {
-            return;
+          var spans = chordInsideSpans(x0, y0, z0, x1, y1, z1, cap);
+          for (var i = 0; i < spans.length; i++) {
+            var t = (spans[i].t0 + spans[i].t1) / 2;
+            sum += axis === "x" ? x0 + (x1 - x0) * t : y0 + (y1 - y0) * t;
+            n++;
           }
-          var t = (span.t0 + span.t1) / 2;
-          sum += axis === "x" ? x0 + (x1 - x0) * t : y0 + (y1 - y0) * t;
-          n++;
         });
       }
       return n ? sum / n : 0;
@@ -2087,7 +2161,7 @@ var HeightView = {};
         if (!inAltitude(z, cap)) {
           return;
         }
-        if (inRect(x, y, isolation)) {
+        if (inIsolationXY(x, y)) {
           return;
         }
         var ext = rotatedHalfExtents(idx);
@@ -2464,7 +2538,7 @@ var HeightView = {};
     syncLayoutClass();
   }
 
-  HeightView.commitRectangle = function(bounds) {
+  function commitIsolation(bounds, polygon) {
     if (visitFrozen()) {
       return;
     }
@@ -2473,6 +2547,7 @@ var HeightView = {};
       maxX: bounds.maxX,
       minY: bounds.minY,
       maxY: bounds.maxY,
+      polygon: polygon ? polygon.slice() : null,
     };
     flipA = false;
     flipB = false;
@@ -2493,6 +2568,17 @@ var HeightView = {};
     positionChrome();
     positionEdgeHandles();
     requestDrawCuts();
+  }
+
+  HeightView.commitRectangle = function(bounds) {
+    commitIsolation(bounds, null);
+  };
+
+  HeightView.commitPolygon = function(bounds, flatPoly) {
+    if (!bounds || !Array.isArray(flatPoly) || flatPoly.length < 6) {
+      return;
+    }
+    commitIsolation(bounds, flatPoly);
   };
 
   HeightView.dismiss = function() {
@@ -2514,6 +2600,7 @@ var HeightView = {};
       maxX: region.rectMapPx.maxX,
       minY: region.rectMapPx.minY,
       maxY: region.rectMapPx.maxY,
+      polygon: region.polygonMapPx ? region.polygonMapPx.slice() : null,
     };
     flipA = false;
     flipB = false;

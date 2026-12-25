@@ -31,7 +31,7 @@ export function pickRanges(mesh) {
   };
 }
 
-export function createInspector({ root, canvas, camera, scene, originZ, listen, ledger, invalidate }) {
+export function createInspector({ root, canvas, camera, scene, originZ, listen, ledger, invalidate, onFocus }) {
   const targets = new Map();
   const ray = new THREE.Raycaster();
   const panel = document.createElement("aside");
@@ -60,7 +60,9 @@ export function createInspector({ root, canvas, camera, scene, originZ, listen, 
   }
   const prev = button("←", "Previous object", () => show(index - 1));
   const next = button("→", "Next object", () => show(index + 1));
-  bar.append(prev, count, next, button("Close", "Close object details", () => {
+  const focusBtn = button("Focus", "Focus camera on selected object", () => focusCurrent());
+  focusBtn.title = "Focus camera on selected object (F)";
+  bar.append(prev, count, next, focusBtn, button("Close", "Close object details", () => {
     clear();
     canvas.focus();
   }));
@@ -129,10 +131,17 @@ export function createInspector({ root, canvas, camera, scene, originZ, listen, 
     content.scrollTop = 0;
   }
 
+  function focusCurrent() {
+    if (!hits.length || typeof onFocus !== "function") return false;
+    const current = hits[index];
+    onFocus(current.record, current.point, false);
+    return true;
+  }
+
   let lastX = 0, lastY = 0;
-  function pick(event) {
+  function raycastEvent(event) {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return [];
     camera.updateMatrixWorld();
     // Filter by projected depth below: camera near/far are planes, not ray distances.
     const seen = new Map();
@@ -169,10 +178,14 @@ export function createInspector({ root, canvas, camera, scene, originZ, listen, 
         }
       }
     }
+    return [...seen.values()].sort((a, b) => a.nearby - b.nearby || a.distance - b.distance);
+  }
+
+  function pick(event) {
+    const candidates = raycastEvent(event);
     const sameSpot = Math.hypot(event.clientX - lastX, event.clientY - lastY) <= 5;
     lastX = event.clientX;
     lastY = event.clientY;
-    const candidates = [...seen.values()].sort((a, b) => a.nearby - b.nearby || a.distance - b.distance);
     const repeat = hits.length === candidates.length && hits.every((hit, i) => hit.record === candidates[i].record);
     clear();
     hits = candidates;
@@ -191,5 +204,12 @@ export function createInspector({ root, canvas, camera, scene, originZ, listen, 
     press = null;
     if (click) pick(event);
   });
-  return { clear, updatePin, targets };
+  listen(canvas, "dblclick", (event) => {
+    if (typeof onFocus !== "function") return;
+    const candidates = raycastEvent(event);
+    if (candidates.length) {
+      onFocus(candidates[0].record, candidates[0].point, true);
+    }
+  });
+  return { clear, updatePin, targets, focusCurrent };
 }

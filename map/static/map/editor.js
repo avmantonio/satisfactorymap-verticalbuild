@@ -464,6 +464,9 @@ var EditorTool = (function() {
       return;
     }
     cancelPlacement();
+    if (window.SelectionTool && SelectionTool.cancelInteractive) {
+      SelectionTool.cancelInteractive();
+    }
     var b = targets.bbox;
     placement = {
       mode: mode,
@@ -802,6 +805,9 @@ var EditorTool = (function() {
     MapApp.map.off("mousemove", onPlacementMouseMove);
     if (window.HeightView && HeightView.onPlacementChanged) {
       HeightView.onPlacementChanged();
+    }
+    if (window.SelectionTool && SelectionTool.syncHint) {
+      SelectionTool.syncHint();
     }
   }
 
@@ -1264,5 +1270,6 @@ var EditorTool = (function() {
     // this since the payload no longer ships worldPositions arrays (see
     // slim_payload_value in mapdata/mod.rs).
     mapPxToWorldXY: mapPxToWorldXY,
+    worldToMapPx: worldToMapPx,
   };
 })();
