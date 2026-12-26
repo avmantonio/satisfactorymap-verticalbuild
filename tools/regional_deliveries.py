@@ -1,4 +1,13 @@
-"""Publish only the reviewed, actor-local GLBs. Never glob the extraction cache."""
+"""Study-only transfer step: move approved actor-local GLBs into the viewer.
+
+Not part of the normal build: tools/build_site.py never imports this module.
+Run explicitly when a study delivery is approved, then commit the transferred
+GLBs and catalog under map/static/map/regional_models/:
+
+    python tools/regional_deliveries.py
+
+Never glob the extraction cache.
+"""
 
 import hashlib
 import json
@@ -126,5 +135,14 @@ def publish_models(source, target):
             (Path(target) / filename).write_bytes(data)
             catalog[name] = filename
     (Path(target) / "deliveries.js").write_text(
+        "// Approved deliveries transferred into the viewer by the study step\n"
+        "// (tools/regional_deliveries.py); the normal build copies this catalog as-is.\n"
         "export const deliveries = " + json.dumps(catalog, indent=2) + ";\n", encoding="utf-8")
     print(f"Regional viewer: {len(catalog)} approved models")
+
+
+if __name__ == "__main__":
+    repo = Path(__file__).resolve().parent.parent
+    target = repo / "map" / "static" / "map" / "regional_models"
+    target.mkdir(parents=True, exist_ok=True)
+    publish_models(repo / "game_data" / "generated" / "models3d", target)

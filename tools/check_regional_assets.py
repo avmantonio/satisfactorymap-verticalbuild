@@ -114,6 +114,19 @@ def main():
     check("no classic regional adapter", "regional_scene.js" not in scripts and "regional_codec.js" not in scripts)
     check("no import map", "importmap" not in html.lower())
 
+    build_text = read(os.path.join(REPO, "tools", "build_site.py"))
+    check("normal build ignores study publisher",
+          "regional_deliveries" not in build_text and "publish_models" not in build_text)
+
+    deliveries_text = read(os.path.join(STATIC, "regional_models", "deliveries.js"))
+    catalog = re.findall(r'"([^"]+)": "([^"]+)"', deliveries_text)
+    stale = []
+    for class_name, filename in catalog:
+        path = os.path.join(STATIC, "regional_models", filename)
+        if not os.path.isfile(path) or filename != f"{class_name}.{sha256(path)[:16]}.glb":
+            stale.append(filename)
+    check("transferred deliveries match catalog hashes", not stale, stale)
+
     source_modules = [
         os.path.join(STATIC, "regional_scene.js"),
         os.path.join(STATIC, "regional_codec.js"),
@@ -210,6 +223,7 @@ def main():
     # Exercise the production stamper: model and shared primitive replacements
     # must invalidate browser caches, even when classic entry files are unchanged.
     import build_site
+    from regional_deliveries import publish_models
     # Quantum's approved r03 lives beside a historical base file.
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -228,7 +242,7 @@ def main():
         def publish_probe():
             (study / "current-deliveries.json").write_text(
                 json.dumps({"pilots": {"quantum-encoder": pilot}}), encoding="utf-8")
-            build_site.publish_models(root, output)
+            publish_models(root, output)
             return read(output / "deliveries.js")
 
         pilot["visual_status"] = "pending"

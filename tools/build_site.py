@@ -20,8 +20,6 @@ import shutil
 import subprocess
 import sys
 
-from regional_deliveries import publish_models
-
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(REPO, "dist")
 STATIC = os.path.join(REPO, "map", "static", "map")
@@ -220,9 +218,6 @@ def main():
             shutil.copytree(src, dst)
         else:
             shutil.copy2(src, dst)
-
-    publish_models(os.path.join(REPO, "game_data", "generated", "models3d"),
-                   os.path.join(DIST, "regional_models"))
 
     # Map background: a tile pyramid cut from the 8192px source image (the
     # image itself is no longer shipped -- see buildTiles for why).

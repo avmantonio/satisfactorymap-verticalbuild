@@ -60,15 +60,22 @@ una reserva y se omite si no hay superficie verificable o los marcos se solapan.
 1. Al promover otra entrega, comprobar la revisión vigente y su aprobación
    visual por SHA-256. Actualizar la clase y la ruta en `STUDIES` y, si cambia
    el formato del registro, adaptar `approved_hash`.
-2. Ejecutar `py tools/build_site.py`. Con un WASM local ya compilado se puede
-   usar `--skip-wasm`. El compilador copia únicamente los GLB coincidentes a
-   `dist/regional_models/` y escribe `deliveries.js` con nombres versionados.
-   Sin los estudios locales el catálogo queda vacío. Los GLB y los registros
-   de aprobación son datos locales ignorados por Git.
-3. Ejecutar `py tools/check_regional_assets.py`, `node tools/check_regional_wire.mjs`
-   y `py tools/ui_behaviour.py --serve --suite renderer`. La prueba de render
-   recorre las clases publicadas, así que comprobar también el número de modelos
-   indicado al compilar.
+2. Trasladar la entrega aprobada dentro del visor con el paso de estudio
+   `py tools/regional_deliveries.py` (separado del build normal; `build_site.py`
+   nunca lo importa). El paso copia solo los GLB cuyo registro de aprobación
+   coincide por SHA-256 a `map/static/map/regional_models/` y reescribe
+   `deliveries.js` con nombres versionados por contenido; commitear ambos. El
+   build normal después solo copia estáticos a `dist/`: sin ese traslado
+   previo, el catálogo versionado queda vacío y se usan las formas
+   procedurales. Los estudios y registros de aprobación en
+   `game_data/generated/models3d/` siguen siendo datos locales ignorados por
+   Git; para estudiar en otra máquina deben existir allí.
+3. Ejecutar `py tools/build_site.py` (con un WASM local ya compilado se puede
+   usar `--skip-wasm`), `py tools/check_regional_assets.py`,
+   `node tools/check_regional_wire.mjs` y
+   `py tools/ui_behaviour.py --serve --suite renderer`. La prueba de render
+   recorre las clases publicadas, así que comprobar también el número de
+   modelos indicado por el paso de traslado.
 
 Cada región solicita una vez cada clase presente. Si falla un archivo se usa la
 forma anterior de esa clase. El lector admite un nodo con rotación y traslación, triángulos

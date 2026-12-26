@@ -1,5 +1,5 @@
-// Visor 3D inventory: catalogue cues for the GLB deliveries published by
-// tools/regional_deliveries.py (dist/regional_models) that had no
+// Visor 3D inventory: catalogue cues for the GLB deliveries transferred
+// into the viewer by tools/regional_deliveries.py (regional_models) that had no
 // regional_models entry. Simplified authored volumes in the production cue
 // language; the approved GLB remains the visual authority in the regional
 // viewer. Sizes follow buildings.json clearance envelopes where available.

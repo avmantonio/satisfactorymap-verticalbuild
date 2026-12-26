@@ -737,8 +737,9 @@ const MODEL_DEFINITIONS = [
   { id:'roof-window-outer-1m', make:makeRoofWindowOuter1, classes:['Build_Roof_Window_OutCorner_01_C'] },
   { id:'roof-window-outer-2m', make:makeRoofWindowOuter2, classes:['Build_Roof_Window_OutCorner_02_C'] },
   { id:'roof-window-outer-4m', make:makeRoofWindowOuter4, classes:['Build_Roof_Window_OutCorner_03_C'] },
-  // Visor 3D inventory (2026-12-16): every GLB class published by
-  // tools/regional_deliveries.py must also exist in the catalogue. Cue
+  // Visor 3D inventory (2026-12-16): every GLB class transferred into the
+  // viewer by the study step (tools/regional_deliveries.py) must also exist
+  // in the catalogue. Cue
   // volumes from visorInventory.js; routing variants keep the base anchor.
   { id:'priority-merger', make:makePriorityMerger, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMergerPriority_C'] },
   { id:'merger-lift', make:makeMergerLift, anchorM:[0,0,-1.39], classes:['Build_ConveyorAttachmentMergerLift_C'] },

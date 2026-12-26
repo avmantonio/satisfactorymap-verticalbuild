@@ -17,9 +17,10 @@ once per material. `primitives.js` supplies the shared construction helpers.
   saved `Build_RailroadTrack_C` and `Build_RailroadTrackIntegrated_C` cubic Hermite
   fragments, and exports an extensible straight segment (`make`, default 12 m) for the
   catalogue and asset preview.
-- `glb.js` + `deliveries.js`: reviewed GLB deliveries published from local
-  studies by `tools/regional_deliveries.py`; the procedural form above
-  remains the fallback when a file cannot load. See
+- `glb.js` + `deliveries.js`: approved GLB deliveries transferred into this
+  directory by the separate study step `tools/regional_deliveries.py` and
+  versioned with the viewer; the normal build copies them as statics. The
+  procedural form above remains the fallback when a file cannot load. See
   `docs/regional-glb-models.md` for the catalogue and promotion steps.
 - `lift.js`: Mk1–Mk6 share fixed-size heads and a variable shaft, from
   exposed guides to a sealed Mk6. Each mouth faces its own local +X (belt
