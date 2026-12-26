@@ -127,7 +127,7 @@ def audit_regional_sidebar_counts(page):
     }""")
 
 
-def run(page, check):
+def run(page, check, *, capture=None, review=False):
     page.set_default_timeout(30000)
     page.evaluate("""() => {
       HeightRegion.commitRectangle(
@@ -182,6 +182,10 @@ def run(page, check):
     before = snapshot()
     global_filter_counts = sidebar_count_snapshot(page)
     first = enter()
+    if capture:
+        page.screenshot(path=capture)
+    if review:
+        page.pause()
     regional_audit = audit_regional_sidebar_counts(page)
     check("regional class, category and subcategory counters match the 3D region",
           not regional_audit["rowMismatches"]

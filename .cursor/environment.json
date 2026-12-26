@@ -4,7 +4,7 @@
     "singleBranch": false
   },
   "install": "bash .cursor/install.sh",
-  "start": "bash .cursor/install.sh --scratch-worktree",
+  "start": "bash .cursor/install.sh --start",
   "terminals": [
     {
       "name": "serve-site",
