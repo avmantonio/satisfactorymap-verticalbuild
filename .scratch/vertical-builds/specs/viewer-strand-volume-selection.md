@@ -3,7 +3,7 @@
 Date: 2026-11-25
 Status: consolidated settled decisions; integration is bound by the [global contract](viewer-integration-spec.md); implementation/runtime evidence remain pending.
 Strand: volume-selection
-Scope: the viewer-related portion of this strand, not closure of the entire campaign strand.
+Scope: the full campaign strand (closed 2026-11-29; the viewer slice below is its shipped portion).
 Package: [Main spec index](viewer-spec-index.md) · [Readiness review](viewer-readiness-review.md).
 
 ## Problem Statement
@@ -75,7 +75,7 @@ The [global contract](viewer-integration-spec.md) and [wire v1](viewer-regional-
 
 ## Out of Scope and Later Work
 
-This is the first regional read-only viewer's contribution from Volume selection. It does not specify or implement the later 3D edit cycle, require terrain, close pending acceptance checks or authorize publication. The older 2.5D spec and later editor bar retain their own scope. Do not mark the whole volume-selection strand or root campaign complete merely because this viewer slice is documented.
+Full-strand closure (2026-11-29): every branch of this strand is now specced — 62 (2.5D volume contract), 63 ([Height slicing](viewer-63-height-slicing.md)) and 78 (regional occupant contract). The 3D edit cycle itself is specified by the [3D edit loop](viewer-68-3d-edit-loop.md) strand spec; acceptance (54–56) and delivery (58) remain open as planned evidence, not as strand scope.
 
 ## Source Decisions and Preserved Supporting Work
 

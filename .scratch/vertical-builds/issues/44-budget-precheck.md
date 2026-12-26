@@ -66,3 +66,14 @@ Resolved 2026-11-23. Shared understanding is the Answer above. Do not re-grill. 
 ## Approved clarification — 2026-11-26
 
 The shared membership predicate includes the approved unknown-scale origin approximation from 42/43. Visual Z and category filtering do not change admission count or rerun admission to silently enlarge the loaded volume.
+
+## Approved revision — 2026-12-17 (Weighted complexity budget — Option B)
+
+Following the promotion of multi-thousand-triangle GLB machine deliveries (3,200–9,016 triangles vs 12–56 triangles for walls/concrete foundations), the flat 8,000-occupant cap was superseded by a **weighted admission budget** evaluated in `sav_core` before allocating output buffers:
+
+- **Budget limit:** `24,000` complexity units (`ADMISSION_BUDGET`) and hard occupant cap `24,000` (`ADMISSION_LIMIT`, shared with `REGIONAL_ADMISSION_LIMIT` in `regional_codec.js`).
+- **Weights by category/subcategory (`admission_weight`):**
+  - **Structural / simple (`1`):** Foundations, Walls, Roofs, Pillars, Beams, Frames, Walkways, Catwalks, Attachments/Barriers/Railings, Signs, Lights, Power Poles, Wall Power Poles, Conveyor Poles, Pipe Supports → up to **24,000** objects.
+  - **Logistics / paths / medium / unknown (`3`):** Conveyor Belts, Pipelines, Hypertubes, Conveyor Attachments, Storage, Workstations, Jump Pads, Event, Utility, Other/Unknown → up to **8,000** objects (preserves the original 8,000 ceiling for unknown/modded classes and dense logistics).
+  - **Heavy machinery (`6`):** Production (Manufacturers, Smelters, Miners, Oil Production), Power Generators, Conveyor Lifts, Trains/Stations, Vehicle Stations, Portals, Elevators, Special (AWESOME Shop, Blueprint Designers, Progression, HUB), Towers → up to **4,000** machines.
+- **Invariants preserved:** same threshold on browser WASM, localhost and Tauri; short-circuits before pose/path buffer allocation; keeps 2D intact on refusal; filters and `hiddenIndices` do not reduce admission budget; wire schema stays v1 (`MAX_FRAME_BYTES = 64 MiB`).

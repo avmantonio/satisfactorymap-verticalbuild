@@ -2,7 +2,8 @@
 Level: branch
 Kind: group
 Parent: runtime-limits
-Status: open
+Status: specced
+Spec: .scratch/vertical-builds/specs/viewer-72-runtime-baseline-survey.md
 
 ## Purpose
 

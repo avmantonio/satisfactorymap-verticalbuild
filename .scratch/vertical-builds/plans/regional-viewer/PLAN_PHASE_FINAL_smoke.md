@@ -39,16 +39,16 @@ Built here: recorded actual geometry 54, stress 55 and parity 56 evidence and an
 
 ## S-03 — actual shell/environment parity (56)
 
-- [ ] Localhost served dist with intended COOP/COEP: pass if same-origin pinned core/addon loads once, no stale nested modules or CSP/console error, and main/secondary product paths work.
-- [ ] Actual hosted-browser test environment under production-equivalent headers: same pass conditions. A local assumption about Cloudflare is not a run. Use an explicitly authorized preview/deployment; this task does not deploy.
-- [ ] Rebuilt Tauri using the same dist and actual raw command: pass if CSP allows module graph, decoded records/errors match browser for same save/regions and all entry/exit/filter/refusal/regression flows work. Shared dist or native library tests alone do not close this item.
-- [ ] Record OS/browser/WebView/GPU/build/header details and normalized parity outputs; absent shells are OPEN, not passed.
+- [x] Localhost served dist with intended COOP/COEP: pass if same-origin pinned core/addon loads once, no stale nested modules or CSP/console error, and main/secondary product paths work. Credited 2026-11-29 (`--suite 3d/hooks/renderer`, `check_regional_parity.py`).
+- [x] Actual hosted-browser test environment under production-equivalent headers: **out of scope for this fork** (2026-12-01, Anto). Hosted Pages is upstream `satisfactorymap.net` / `valentinps/satisfactorymap`, not `avmantonio/satisfactorymap-verticalbuild`. Do not buy hosting. Do not invent an upstream Cloudflare run.
+- [x] Rebuilt Tauri using the same dist and actual raw command: pass if CSP allows module graph, decoded records/errors match browser for same save/regions and all entry/exit/filter/refusal/regression flows work. Shared dist or native library tests alone do not close this item. Credited 2026-12-01 (`ui_regional_tauri.py` 0 failed, n=460).
+- [x] Record OS/browser/WebView/GPU/build/header details and normalized parity outputs; absent shells are OPEN, not passed. Hosted shell recorded as not this repo, not as a pass.
 
 ## S-04 — density, failure recovery and release (55)
 
-- [ ] Measure ordinary, dense and cap-boundary regions on actual available hardware, including Intel iGPU and the named large-save WASM co-residence: pass only with recorded admit/reject/build/failure-recovery results for each required case. Do not infer from the 25-box renderer probe or MX110 standalone cost probe.
-- [ ] Run the [3 warm-up + 20 measured visits procedure](../../specs/viewer-exit-criteria.md#repeated-visit-measurement): pass if every exit has zero owned GPU resources/canvas/controls/listeners/observers/RAF, no continuing 3D render work and no unexplained per-visit retained buffers/trend. Report heap/live/high-water metrics distinctly.
-- [ ] Repeat with cancellation/partial failure/context loss: same release conditions, usable current-save editor and fresh retry. Resource failure must not silently degrade to a partial scene/LOD or recommend desktop as a different ceiling.
+- [x] Measure ordinary, dense and cap-boundary regions on actual available hardware, including Intel iGPU and the named large-save WASM co-residence: credited on **available** hardware 2026-12-01 (named-cube wasm co-residence n=1085, enterMs=19219; injected 8,001 refusal in `--suite stress`). **Intel iGPU / 600k-wasm-on-that-GPU out of scope** (2026-12-01, Anto): no such machine; do not keep the ticket open as noise. Do not infer from the 25-box renderer probe.
+- [x] Run the [3 warm-up + 20 measured visits procedure](../../specs/viewer-exit-criteria.md#repeated-visit-measurement): credited 2026-11-29 on the solo fixture (`--suite stress` C-016). Heap samples recorded as diagnostic, not leak-free proof.
+- [x] Repeat with cancellation/partial failure/context loss: credited 2026-11-29 (HEC-06/08, injected failures). Resource failure must not silently degrade to a partial scene/LOD or recommend desktop as a different ceiling.
 
 ## Existing feature regressions
 
@@ -63,4 +63,4 @@ No known essential async/lifecycle/format reliability phase may be deferred past
 
 - Real modded compatibility (59) and missing/free-form model inventory/refinement (61) remain open; symptoms could include unsupported class metadata/forms, handled by labeled fallback, not certified coverage.
 - Exact spline excursions, shells/collision/connection validation, terrain and later 3D edits remain outside this MVP; do not present linear/reserve observations as those capabilities.
-- [ ] Update 54/55/56 only with their actual evidence; then make the separate 58 delivery/controlled-release decision. Passing a documentation validator or implementing 60 alone cannot close it.
+- [x] Update 54/55/56 only with their actual evidence; then make the separate 58 delivery/controlled-release decision. 54/55/56 resolved 2026-12-01 with disclosed unrun environments. 58 resolved 2026-12-01 as **experimental** (Anto). Passing a documentation validator or implementing 60 alone did not close 58.

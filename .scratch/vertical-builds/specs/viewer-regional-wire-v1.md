@@ -107,7 +107,8 @@ UTF-8 strict JSON object, no duplicate keys or non-finite values. Fields below a
   "occupants": [
     {"id": "Persistent_Level:PersistentLevel.Foundation_1", "typeIndex": 0,
      "sourceKind": "actor", "recordKind": "occupant", "sizeKind": "named-box",
-     "poseFlags": 15, "pathState": "not-path", "uncertainty": []}
+     "poseFlags": 15, "pathState": "not-path", "uncertainty": [],
+     "topTransform": null, "heightM": null}
   ]
 }
 ```
@@ -126,6 +127,8 @@ The example type path is illustrative; real full paths come from the current sav
 | poseFlags | integer bitmask, bits 0–3 only, defined below |
 | pathState | `not-path` for occupants; `linear` for usable clipped paths; `unavailable` for path origin fallbacks |
 | uncertainty | unique strings from `size-unknown`, `scale-unknown`, `orientation-unknown`, `path-unavailable`, `class-reserve-length`; deterministic order as listed here |
+| topTransform | `null`, or `{translationM:[x,y,z], rotation:[x,y,z,w], rotationPresent:bool}`. Visual-only actor-local metres from `mTopTransform` on exact Conveyor Lift Mk.1–Mk.6. Extra keys are INVALID_FRAME. Non-lifts and unreadable transforms are `null`. Omitted `Rotation` encodes Unreal identity `[0,0,0,1]` with `rotationPresent:false`. A present degenerate/nonfinite quaternion is `null` at the producer; the decoder rejects a malformed object. Membership, pose stride (64 B), sizeKind, bounds and 2D payload must ignore this field. |
+| heightM | `null`, or a finite JSON number `> 0`. Visual-only instance height in metres. Producer sets it only for exact `Build_Ladder_C` as `mNumSegments × MeshHeight / 100` (MeshHeight is the class repeating segment, 200 cm). Missing/non-positive segments, missing MeshHeight, and every other class are `null`. Decoder rejects omitted key, non-finite, and non-positive values. Membership, pose stride, sizeKind, bounds and 2D payload must ignore this field. Do not promote Width-only or MeshHeight-as-instance into a classified volume. |
 
 `emptyReason` is `DISJOINT_Z` for null bounds, `NO_OCCUPANTS` for a nonempty effective volume with N=0, otherwise null. `types` is empty when N=0; no unused type rows. An empty frame has F=V=0. Every uncertainty required by validity/path state must be present; producers may not hide it by recipe selection. `size-unknown` is required for sizeKind unknown **except** usable linear paths: their source samples supply geometry without a box. `path-unavailable` is required for pathState unavailable. An unavailable path with known reference dimensions still renders as an uncertain location, not a replacement box.
 

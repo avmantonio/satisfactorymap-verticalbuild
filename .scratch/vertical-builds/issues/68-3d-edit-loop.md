@@ -2,7 +2,8 @@
 Level: branch
 Kind: group
 Parent: edit-controls
-Status: open
+Status: specced
+Spec: .scratch/vertical-builds/specs/viewer-68-3d-edit-loop.md
 
 ## Purpose
 

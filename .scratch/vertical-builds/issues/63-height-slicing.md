@@ -2,7 +2,8 @@
 Level: branch
 Kind: group
 Parent: volume-selection
-Status: open
+Status: specced
+Spec: .scratch/vertical-builds/specs/viewer-63-height-slicing.md
 
 ## Purpose
 

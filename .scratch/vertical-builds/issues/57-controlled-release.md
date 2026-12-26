@@ -17,4 +17,4 @@ A person can tell this spatial viewer from a collision certifier. A gradual or e
 
 ## Comments
 
-Resolved 2026-11-25. The validation trials remain open before [Viewer delivery](58-viewer-delivery.md).
+Resolved 2026-11-25. [Viewer delivery](58-viewer-delivery.md) later resolved experimental (2026-12-01).

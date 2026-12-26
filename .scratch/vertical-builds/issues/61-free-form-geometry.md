@@ -2,7 +2,7 @@
 Level: theme
 Kind: ticket
 Parent: 85
-Status: open
+Status: resolved
 
 ## Objective
 
@@ -37,3 +37,10 @@ Status remains open. User approval settles the provisional-coverage policy, not 
 ## Recognizable-model follow-up — 2026-11-28
 
 Branch [86](86-recognizable-visual-language.md) now tracks the requested common visual language, four-model pilot, occupancy separation review, human approval gate and post-approval rollout (87–91). This makes refinement explicit without duplicating or closing this ticket's class inventory and unsupported/free-form research. Pilot approval is still pending.
+
+## Evidence — resolved 2026-11-29
+
+- Inventory re-verified from `game_data.zip` Docs `buildings.json`: 546 classes → 227 complete named W×D×H, 274 clearance-only, 45 neither (class list enumerated in the spec).
+- Source data: lift entries carry only `adaptiveLength` segment values (`MeshHeight` 200 = one segment, not actor height); lift travel lives on `mSplineData`, which the product does not collect (parser change, not decided here).
+- Fallbacks fixed per family as six tokens (`published-box` / `reserve-aabb` / `path` / `adaptive-prism` / `plan-rect` / `point-uncertain`); lifts explicitly `point-uncertain`, never the 1×1×N extruded volume.
+- Refinement backlog: carried by branch 86 (pilot 88 models the conveyor lift); remains open there, not silently closed. Spec: `.scratch/vertical-builds/specs/viewer-85-free-form-geometry.md`.

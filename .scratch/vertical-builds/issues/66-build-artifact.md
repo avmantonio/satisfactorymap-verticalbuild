@@ -2,7 +2,8 @@
 Level: branch
 Kind: group
 Parent: build-package
-Status: open
+Status: specced
+Spec: .scratch/vertical-builds/specs/viewer-66-build-artifact.md
 
 ## Purpose
 

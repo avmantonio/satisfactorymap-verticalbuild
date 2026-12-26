@@ -3,7 +3,7 @@
   "feature": "vertical-builds",
   "mapPath": ".scratch/vertical-builds/map.md",
   "destination": "A shipped save editor that isolates a volume and edits/transfers it with real Z. The first 3D cut is a temporary read-only regional viewer of what is already applied; edits in that view come after it ships. Browser and desktop share one frontend. The `.sav` stays on device.",
-  "updatedAt": "2026-11-28T19:23:10.694Z",
+  "updatedAt": "2026-12-04T02:01:05.175Z",
   "hasFog": true,
   "fog": [
     {
@@ -44,26 +44,22 @@
     },
     {
       "id": "fog-10",
-      "text": "Terrain mesh integration, only if [Terrain study](issues/29-simplified-map.md) shows a practicable source and it is funded. It must switch off, and the factory viewer does not require it."
-    },
-    {
-      "id": "fog-11",
       "text": "Whether the tool proposes a Build by clustering, or only accepts a manual volume."
     },
     {
-      "id": "fog-12",
+      "id": "fog-11",
       "text": "Two-save workspace versus sequential load in one tab."
     },
     {
-      "id": "fog-13",
+      "id": "fog-12",
       "text": "Local FModel → glTF extract after schematic 3D ships (user-run, never in git) — optional fidelity, not the schematic bar."
     },
     {
-      "id": "fog-14",
+      "id": "fog-13",
       "text": "Dragging the placement Cut band to edit destination Z (landing gizmo) — after [Height-driven edits](issues/14-height-driven-edits.md)’s read-only band + panel."
     },
     {
-      "id": "fog-15",
+      "id": "fog-14",
       "text": "Development sections not yet named that only show up once Height view is on the real client."
     }
   ],
@@ -114,8 +110,8 @@
       "gist": "Volume selection — Rectangle plus Z window → the occupant set (straddlers, hidden children, filters). [Viewer strand spec](specs/viewer-strand-volume-selection.md).",
       "parentId": "root",
       "path": ".scratch/vertical-builds/map.md",
-      "status": "open",
-      "specPath": null,
+      "status": "specced",
+      "specPath": ".scratch/vertical-builds/specs/viewer-strand-volume-selection.md",
       "blockedBy": [],
       "assets": []
     },
@@ -127,8 +123,8 @@
       "gist": "Edit controls — Move, rotate, copy, paste, delete as one loop, driven by that volume and Z.",
       "parentId": "root",
       "path": ".scratch/vertical-builds/map.md",
-      "status": "open",
-      "specPath": null,
+      "status": "specced",
+      "specPath": ".scratch/vertical-builds/specs/viewer-strand-edit-controls.md",
       "blockedBy": [],
       "assets": []
     },
@@ -140,8 +136,8 @@
       "gist": "Build package — The bytes: clipboard and named file, same payload, not the game blueprint.",
       "parentId": "root",
       "path": ".scratch/vertical-builds/map.md",
-      "status": "open",
-      "specPath": null,
+      "status": "specced",
+      "specPath": ".scratch/vertical-builds/specs/viewer-strand-build-package.md",
       "blockedBy": [],
       "assets": []
     },
@@ -166,8 +162,8 @@
       "gist": "Save integrity — Anti-corruption: byte-splice + re-parse, undo from pristine, no chain-actor surgery, verification the `.sav` still loads. [Viewer strand spec](specs/viewer-strand-save-integrity.md).",
       "parentId": "root",
       "path": ".scratch/vertical-builds/map.md",
-      "status": "open",
-      "specPath": null,
+      "status": "specced",
+      "specPath": ".scratch/vertical-builds/specs/viewer-strand-save-integrity.md",
       "blockedBy": [],
       "assets": []
     },
@@ -338,6 +334,117 @@
       "assets": []
     },
     {
+      "id": "101",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Height source probe",
+      "parentId": "99",
+      "status": "resolved",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/101-height-source-probe.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": "The pre-exported FModel world dump is absent, but the installed game and existing Cue4Parse-MCP can supply it. A bounded live probe exported `Persistent_Level` properties, one LandscapeGrid package, two texture-free HLOD/Landscape reference GLBs, and a 128×128 native height texture. Raw RG decoding matches the sample component's cached Z extrema. The source exists; neither a complete grid nor factory alignment is proven.",
+      "assets": []
+    },
+    {
+      "id": "102",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Height-grid extract",
+      "parentId": "99",
+      "status": "open",
+      "workType": "task",
+      "path": ".scratch/vertical-builds/issues/102-height-grid-extract.md",
+      "blockedBy": [
+        "101",
+        "107"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "103",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Frame proof",
+      "parentId": "99",
+      "status": "open",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/103-frame-proof.md",
+      "blockedBy": [
+        "102"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "104",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Regional surface",
+      "parentId": "99",
+      "status": "open",
+      "workType": "task",
+      "path": ".scratch/vertical-builds/issues/104-regional-surface.md",
+      "blockedBy": [
+        "103"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "105",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Place readout",
+      "parentId": "99",
+      "status": "open",
+      "workType": "grilling",
+      "path": ".scratch/vertical-builds/issues/105-place-readout.md",
+      "blockedBy": [
+        "104"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "106",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Principal-landform inventory",
+      "parentId": "99",
+      "status": "claimed",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/106-principal-landform-inventory.md",
+      "blockedBy": [
+        "101"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "107",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Terrain fidelity and size",
+      "parentId": "99",
+      "status": "claimed",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/107-terrain-fidelity-size.md",
+      "blockedBy": [
+        "106"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
       "id": "11",
       "level": "theme",
       "kind": "ticket",
@@ -500,10 +607,12 @@
       "kind": "ticket",
       "title": "Scene Z window",
       "parentId": "63",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/22-scene-z-window.md",
-      "blockedBy": [],
+      "blockedBy": [
+        "26"
+      ],
       "specPath": null,
       "gist": "The first delivery is a delimited region of what is already applied, not a selection and not a preview. This ticket starts only after that delivery and does not reopen region-versus-selection. Decided 2026-11-23; do not re-grill.",
       "assets": []
@@ -514,10 +623,12 @@
       "kind": "ticket",
       "title": "Edit gizmos",
       "parentId": "68",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/23-edit-gizmos.md",
-      "blockedBy": [],
+      "blockedBy": [
+        "22"
+      ],
       "specPath": null,
       "gist": "Move, rotate, and placement preview are outside the first delivery. Hiding foundations and walls there is the category filters on Shared visibility, not an opacity toggle. Decided 2026-11-23; do not re-grill.",
       "assets": []
@@ -563,10 +674,12 @@
       "kind": "ticket",
       "title": "Scene picking",
       "parentId": "77",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/26-scene-picking.md",
-      "blockedBy": [],
+      "blockedBy": [
+        "95"
+      ],
       "specPath": null,
       "gist": "The first delivery shows only what is already applied. It does not select, move, or preview a placement. This ticket is the later edit cycle, and it does not reopen that. Decided 2026-11-23; do not re-grill.",
       "assets": []
@@ -577,10 +690,14 @@
       "kind": "ticket",
       "title": "3D edits",
       "parentId": "68",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/27-3d-edits.md",
-      "blockedBy": [],
+      "blockedBy": [
+        "26",
+        "22",
+        "23"
+      ],
       "specPath": null,
       "gist": "The first delivery does not move structures, confirm collisions, validate connections, or predict a future paste. This checkpoint is the later cycle. Decided 2026-11-23; do not re-grill.",
       "assets": []
@@ -604,13 +721,13 @@
       "level": "theme",
       "kind": "ticket",
       "title": "Terrain study",
-      "parentId": "77",
-      "status": "open",
-      "workType": null,
+      "parentId": "99",
+      "status": "resolved",
+      "workType": "research",
       "path": ".scratch/vertical-builds/issues/29-simplified-map.md",
       "blockedBy": [],
       "specPath": null,
-      "gist": "Terrain is a separate investigation and blocks nothing on the factory viewer. The viewer is useful without ground: missing ground hides geographic context, not the relative Z of buildings and connections. Integration is not a ticket unless this study shows a practicable path and it is funded, and that integration would have to switch off. Decided 2026-11-23; do not re-grill.",
+      "gist": "Possible. Today’s world tables have no height field; aerial RGB is color, not elevation. The path is a new extractor that writes a compact height grid from Landscape or World-LOD into `game_data/generated/` (not git; yes `game_data.zip`), then an isolation-clipped **surface** (one Z per cell — a 100 m mountain is vertices at 100 m, not 100 cubes) in the same centimetres as the factory. Sparse node/cave/water Z calibrate that grid. Official Landscape meshes stay out of git. Product entry is not this ticket.",
       "assets": []
     },
     {
@@ -889,7 +1006,7 @@
       "kind": "ticket",
       "title": "Geometry check",
       "parentId": "71",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/54-geometry-check.md",
       "blockedBy": [],
@@ -903,7 +1020,7 @@
       "kind": "ticket",
       "title": "Stress trial",
       "parentId": "82",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/55-stress-trial.md",
       "blockedBy": [],
@@ -917,7 +1034,7 @@
       "kind": "ticket",
       "title": "Parity trial",
       "parentId": "84",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/56-parity-trial.md",
       "blockedBy": [],
@@ -945,7 +1062,7 @@
       "kind": "ticket",
       "title": "Viewer delivery",
       "parentId": "71",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/58-viewer-delivery.md",
       "blockedBy": [],
@@ -973,7 +1090,7 @@
       "kind": "ticket",
       "title": "Implement the regional 3D viewer",
       "parentId": "79",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/60-regional-viewer-implementation.md",
       "blockedBy": [],
@@ -987,7 +1104,7 @@
       "kind": "ticket",
       "title": "Free-form and missing 3D shapes",
       "parentId": "85",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/61-free-form-geometry.md",
       "blockedBy": [],
@@ -1015,11 +1132,11 @@
       "kind": "group",
       "title": "Height slicing",
       "parentId": "volume-selection",
-      "status": "open",
+      "status": "specced",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/63-height-slicing.md",
       "blockedBy": [],
-      "specPath": null,
+      "specPath": ".scratch/vertical-builds/specs/viewer-63-height-slicing.md",
       "gist": null,
       "assets": []
     },
@@ -1057,11 +1174,11 @@
       "kind": "group",
       "title": "Build artifact",
       "parentId": "build-package",
-      "status": "open",
+      "status": "specced",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/66-build-artifact.md",
       "blockedBy": [],
-      "specPath": null,
+      "specPath": ".scratch/vertical-builds/specs/viewer-66-build-artifact.md",
       "gist": null,
       "assets": []
     },
@@ -1085,11 +1202,11 @@
       "kind": "group",
       "title": "3D edit loop",
       "parentId": "edit-controls",
-      "status": "open",
+      "status": "specced",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/68-3d-edit-loop.md",
       "blockedBy": [],
-      "specPath": null,
+      "specPath": ".scratch/vertical-builds/specs/viewer-68-3d-edit-loop.md",
       "gist": null,
       "assets": []
     },
@@ -1127,7 +1244,7 @@
       "kind": "group",
       "title": "Viewer validation and delivery",
       "parentId": "regional-viewer",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/71-viewer-validation.md",
       "blockedBy": [],
@@ -1141,11 +1258,11 @@
       "kind": "group",
       "title": "Runtime baseline survey",
       "parentId": "runtime-limits",
-      "status": "open",
+      "status": "specced",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/72-runtime-budget.md",
       "blockedBy": [],
-      "specPath": null,
+      "specPath": ".scratch/vertical-builds/specs/viewer-72-runtime-baseline-survey.md",
       "gist": null,
       "assets": []
     },
@@ -1281,7 +1398,7 @@
       "kind": "group",
       "title": "Runtime stress trial",
       "parentId": "runtime-limits",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/82-runtime-stress-trial.md",
       "blockedBy": [],
@@ -1309,7 +1426,7 @@
       "kind": "group",
       "title": "Cross-shell parity trial",
       "parentId": "browser-and-desktop",
-      "status": "open",
+      "status": "resolved",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/84-cross-shell-parity-trial.md",
       "blockedBy": [],
@@ -1323,11 +1440,11 @@
       "kind": "group",
       "title": "Free-form geometry research",
       "parentId": "visual-presentation",
-      "status": "open",
+      "status": "specced",
       "workType": null,
       "path": ".scratch/vertical-builds/issues/85-free-form-geometry.md",
       "blockedBy": [],
-      "specPath": null,
+      "specPath": ".scratch/vertical-builds/specs/viewer-85-free-form-geometry.md",
       "gist": null,
       "assets": []
     },
@@ -1437,6 +1554,106 @@
       "specPath": null,
       "gist": null,
       "assets": []
+    },
+    {
+      "id": "93",
+      "level": "branch",
+      "kind": "group",
+      "title": "Next viewer milestone",
+      "parentId": "regional-viewer",
+      "status": "specced",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/93-next-viewer-milestone.md",
+      "blockedBy": [],
+      "specPath": ".scratch/vertical-builds/specs/viewer-93-next-viewer-milestone.md",
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "94",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Viewer baseline",
+      "parentId": "93",
+      "status": "resolved",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/94-viewer-baseline.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "95",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Milestone boundary",
+      "parentId": "93",
+      "status": "resolved",
+      "workType": "grilling",
+      "path": ".scratch/vertical-builds/issues/95-milestone-boundary.md",
+      "blockedBy": [
+        "94"
+      ],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "96",
+      "level": "branch",
+      "kind": "group",
+      "title": "Flow direction encoding",
+      "parentId": "visual-presentation",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/96-flow-direction.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "97",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Per-class flow direction inventory",
+      "parentId": "96",
+      "status": "resolved",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/97-flow-direction-inventory.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "98",
+      "level": "theme",
+      "kind": "ticket",
+      "title": "Deferred direction proofs",
+      "parentId": "96",
+      "status": "open",
+      "workType": "research",
+      "path": ".scratch/vertical-builds/issues/98-deferred-direction-proofs.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
+    },
+    {
+      "id": "99",
+      "level": "branch",
+      "kind": "group",
+      "title": "Surface ground",
+      "parentId": "visual-presentation",
+      "status": "open",
+      "workType": null,
+      "path": ".scratch/vertical-builds/issues/99-voxel-ground.md",
+      "blockedBy": [],
+      "specPath": null,
+      "gist": null,
+      "assets": []
     }
   ],
   "edges": [
@@ -1537,6 +1754,76 @@
     },
     {
       "type": "childOf",
+      "from": "101",
+      "to": "99"
+    },
+    {
+      "type": "childOf",
+      "from": "102",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "101",
+      "to": "102"
+    },
+    {
+      "type": "blocks",
+      "from": "107",
+      "to": "102"
+    },
+    {
+      "type": "childOf",
+      "from": "103",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "102",
+      "to": "103"
+    },
+    {
+      "type": "childOf",
+      "from": "104",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "103",
+      "to": "104"
+    },
+    {
+      "type": "childOf",
+      "from": "105",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "104",
+      "to": "105"
+    },
+    {
+      "type": "childOf",
+      "from": "106",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "101",
+      "to": "106"
+    },
+    {
+      "type": "childOf",
+      "from": "107",
+      "to": "99"
+    },
+    {
+      "type": "blocks",
+      "from": "106",
+      "to": "107"
+    },
+    {
+      "type": "childOf",
       "from": "11",
       "to": "65"
     },
@@ -1596,9 +1883,19 @@
       "to": "63"
     },
     {
+      "type": "blocks",
+      "from": "26",
+      "to": "22"
+    },
+    {
       "type": "childOf",
       "from": "23",
       "to": "68"
+    },
+    {
+      "type": "blocks",
+      "from": "22",
+      "to": "23"
     },
     {
       "type": "childOf",
@@ -1616,9 +1913,29 @@
       "to": "77"
     },
     {
+      "type": "blocks",
+      "from": "95",
+      "to": "26"
+    },
+    {
       "type": "childOf",
       "from": "27",
       "to": "68"
+    },
+    {
+      "type": "blocks",
+      "from": "26",
+      "to": "27"
+    },
+    {
+      "type": "blocks",
+      "from": "22",
+      "to": "27"
+    },
+    {
+      "type": "blocks",
+      "from": "23",
+      "to": "27"
     },
     {
       "type": "childOf",
@@ -1628,7 +1945,7 @@
     {
       "type": "childOf",
       "from": "29",
-      "to": "77"
+      "to": "99"
     },
     {
       "type": "childOf",
@@ -1949,7 +2266,64 @@
       "type": "childOf",
       "from": "92",
       "to": "86"
+    },
+    {
+      "type": "childOf",
+      "from": "93",
+      "to": "regional-viewer"
+    },
+    {
+      "type": "childOf",
+      "from": "94",
+      "to": "93"
+    },
+    {
+      "type": "childOf",
+      "from": "95",
+      "to": "93"
+    },
+    {
+      "type": "blocks",
+      "from": "94",
+      "to": "95"
+    },
+    {
+      "type": "childOf",
+      "from": "96",
+      "to": "visual-presentation"
+    },
+    {
+      "type": "childOf",
+      "from": "97",
+      "to": "96"
+    },
+    {
+      "type": "childOf",
+      "from": "98",
+      "to": "96"
+    },
+    {
+      "type": "childOf",
+      "from": "99",
+      "to": "visual-presentation"
     }
   ],
-  "stages": []
+  "stages": [
+    {
+      "id": "next-viewer-milestone",
+      "title": "3D selection and editing",
+      "status": "defined",
+      "tickets": [
+        "94",
+        "95",
+        "26",
+        "22",
+        "23",
+        "27"
+      ],
+      "path": ".scratch/vertical-builds/stages/next-viewer-milestone.md",
+      "specPath": null,
+      "outcome": "Enable selection and editing inside the 3D viewer as the step after the read-only regional viewer. The human selected this direction on 2026-11-29, and the boundary was agreed the same day in [Milestone boundary](../issues/95-milestone-boundary.md) over the [Viewer baseline](../issues/94-viewer-baseline.md) evidence. This stage is defined as planning. [Viewer delivery](../issues/58-viewer-delivery.md) resolved experimental on 2026-12-01, so building the specified first loop is now authorised. It is not a stable-viewer claim."
+    }
+  ]
 }

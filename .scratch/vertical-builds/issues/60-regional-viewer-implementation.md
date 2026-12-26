@@ -2,7 +2,7 @@
 Level: theme
 Kind: ticket
 Parent: 79
-Status: open
+Status: resolved
 
 ## Objective
 
@@ -32,3 +32,5 @@ Begin product implementation with Phase 1 on a feature branch from main, not by 
 ## Completion
 
 The viewer is integrated in the product and the follow-on acceptance checks [54](54-geometry-check.md), [55](55-stress-trial.md), and [56](56-parity-trial.md) can exercise the implementation. This ticket does not authorize editing in 3D or claiming collision accuracy.
+
+**Resolved 2026-11-29 (user declaration; implementation exists on `dev/regional-viewer`, read-only MVP).** Evidence: phased commits (extract → transports → adapter+codec → product enter/exit → authored model registry) on `dev/regional-viewer`; `cargo test -p sav_core --release --test regional_scene` 17/17 pass and lib 27/27 pass reproduced in the baseline session ([94](94-viewer-baseline.md)); acceptance harness exists unexecuted here (no Python/browser in this environment): `tools/ui_regional_smoke.py`, `tools/ui_regional_stress.py`, `tools/ui_regional_hooks.py`, `tools/check_regional_parity.py`, `tools/check_regional_assets.py`. No collision claim, no editing authorization.

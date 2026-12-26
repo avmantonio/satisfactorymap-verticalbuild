@@ -1,9 +1,9 @@
 # Continue Vertical Build Transfer
 
-**Grilling agreement (2026-11-26):** Q1–Q4 approved and recorded on 42/43/44 (unknown-scale origin admission and uncertainty), 48/50/61 (provisional forms with research/refinement still open), 33/45 (retained 2D state) and 51 (visual Z inside the loaded region). Precedence: unknown scale overrides every volumetric approximation; visual Z never expands or implicitly modifies the loaded volume. Tickets 59 and 61 remain open.
+**Grilling agreement (2026-11-26):** Q1–Q4 approved and recorded on 42/43/44 (unknown-scale origin admission and uncertainty), 48/50/61 (provisional forms with research/refinement still open at that date), 33/45 (retained 2D state) and 51 (visual Z inside the loaded region). Precedence: unknown scale overrides every volumetric approximation; visual Z never expands or implicitly modifies the loaded volume. [Modded save](issues/59-modded-save.md) remains open. [Free-form and missing 3D shapes](issues/61-free-form-geometry.md) is resolved; remaining likeness work lives on [Recognizable visual language](issues/86-recognizable-visual-language.md).
 
 
-**Pending work correction (2026-11-26):** [59 — Modded save](issues/59-modded-save.md) is open: no real modded-save test has passed. [61 — Free-form and missing 3D shapes](issues/61-free-form-geometry.md) is open for investigation, initial honest simplified forms and tracked refinement with original simplified models. These are deferred work, not completed by the strand specs.
+**Pending work correction (2026-11-26, status 2026-12-01):** [59 — Modded save](issues/59-modded-save.md) is open: no real modded-save test has passed. [61 — Free-form and missing 3D shapes](issues/61-free-form-geometry.md) is resolved (inventory and honest fallbacks); refinement continues on branch 86, not as an open 61.
 
 This map is the **app campaign**, not “write a spec then stop.” Feature slug: `vertical-builds`.
 Tracker: `.scratch/vertical-builds/`. Glossary: `CONTEXT.md` at repo root. Product goal: `OBJECTIVE.md`.
@@ -13,9 +13,69 @@ Scheme on `map.md` defines graph strands; ticket groups are branch nodes and ind
 
 Do **not** open a second Wayfinder map until this one is specced (or a ticket is explicitly ruled into a new destination). The **2.5D first cut** is specced ([specs/2-5d-first-cut.md](specs/2-5d-first-cut.md)); the campaign (schematic 3D, named-file polish, remaining fog) is not. Keep this map.
 
+## Parallel fronts — 2026-12-01
+
+This section and map Bearing supersede the 2026-11-29 planning packet below. Keep one campaign map. The first regional viewer is implemented and [Viewer delivery](issues/58-viewer-delivery.md) is **resolved experimental**. The 3D selection/edit loop is specified (94 → 95 → 26 → 22 → 23 → 27) and is **authorised** to build.
+
+| Front | Start / continuation | Expected result | Dependency boundary |
+| --- | --- | --- | --- |
+| 3D edit loop | Specified first loop is authorised: single-occupant pick, move + rotate + delete, Z = traveler floor. Start from [Scene picking](issues/26-scene-picking.md) / the [defined stage](stages/next-viewer-milestone.md). | Working pick/move/rotate/delete in the experimental regional viewer. | Copy/paste in 3D, brush select, collision cert stay out. Preserve uncommitted model work on `dev/regional-viewer`. Surface ground is a parallel front, not this loop. |
+| 3D models | Preserve the [High-impact model families](issues/92-high-impact-model-families.md) claim and local product work. HITL leftovers: [Shared model grammar](issues/87-model-grammar-review.md), then [Visual review](issues/90-visual-approval-gate.md) of the existing pilot (including lift pivots). | Evidence-backed coverage/fallbacks for the authorized families; no catalogue expansion without 90/91. | Visual changes cannot redefine occupancy. Lift `mTopTransform` and ladder `heightM` are on regional v1; live models require those validated extras. Occupancy stays origin-only. |
+| Surface ground | Read [first three-sector evaluation](research/terrain-sector-pilot.md) and [source census](research/terrain-piece-distribution.md). 101 resolved; 106/107 remain in progress. | Finish one complete principal arch/branch assembly and visible-ground control; intermediate cost envelope demonstrated locally, not approved. | Investigation/prototypes only; no viewer integration. Principal forms may be rock assets; exclude cave interiors/loose decoration. No official mesh release supply. Not occupants. Preserve 92. |
+
+[3D selection and editing](stages/next-viewer-milestone.md) is **defined** and authorised. The regional viewer is experimental, not a stable ship. [Stress trial](issues/55-stress-trial.md), [Parity trial](issues/56-parity-trial.md) and [Viewer delivery](issues/58-viewer-delivery.md) are resolved.
+
+### Continue 3D edit loop
+
+```text
+Use /wayfinder on Vertical Build Transfer.
+Read map.md Bearing, CONTINUE.md, and the 3D selection and editing stage.
+Product checkout is dev/regional-viewer.
+Viewer delivery resolved experimental 2026-12-01. First loop is pick + move/rotate/delete, Z = traveler floor.
+Do not steal the High-impact model families claim. No copy/paste in 3D, no weld, no chain split.
+```
+
+### Continue surface ground
+
+```text
+Use /wayfinder on Vertical Build Transfer, Surface ground.
+Read research/terrain-integration-definition.md and branch 99.
+Source probe 101 is resolved; native heights demonstrated, full grid/frame/runtime not proven.
+Read research/terrain-piece-distribution.md: all 2,351 MainGrid/LandscapeGrid packages scanned, thousands of separate cliff/arc pieces; root bounds are not solid volumes.
+Read research/terrain-sector-pilot.md: three 254m research crops, 15 roundtripped GLBs, intermediate ~8–14k triangles; local reference reductions must not ship.
+106/107 stay in progress. ArcLarge_03 is a curved segment, not a certified complete opening. Next: one complete assembly/context plus ordinary visible-ground control; no full-map expansion, universal size cutoff, rare-patch assumption or blanket adaptive detail.
+Base height field alone cannot preserve arches/branch-like forms. Investigate authored exterior patches; no cave interiors/loose rock catalogue.
+Investigation/definition only. Do not implement the visor or select spacing without evidence.
+Raw diagnostics stay outside generated/: packaging recursively includes it. No official mesh release supply.
+Do not steal High-impact model families. Occupancy stays sav_core.
+```
+
+### Continue model refinement
+
+```text
+Use /wayfinder on Vertical Build Transfer, Recognizable visual language.
+Read High-impact model families; preserve its existing claim and local progress on dev/regional-viewer.
+Continue with that claimant, or claim another unclaimed/unblocked decision in this front (Shared model grammar, not Family coverage).
+Research each structure's images before refining its simplified model; keep evidence in the ticket.
+Keep visual geometry separate from spatial authority; coordinate registry/scene/transport edits.
+Use the pilot and Visual review for human feedback; do not assume approval or expand catalogue scope.
+The experimental regional viewer and the authorised 3D edit loop proceed alongside this work.
+```
+
+These are independent entry points for the human, not instructions to launch chats or agents automatically. Claim before working. No new worktree is authorized by this packet. Product Git mutations belong on `dev/regional-viewer`; tracker mutations belong on `scratch/vertical-builds`. Earlier ambits remain historical references subject to the current Bearing.
+
+## Parallel fronts — 2026-11-29 (historical)
+
+Superseded 2026-12-01. Kept so older session packets still resolve. Do not follow the Viewer baseline / Milestone boundary start instructions; those tickets are resolved.
+
+| Front | Start / continuation | Expected result | Dependency boundary |
+| --- | --- | --- | --- |
+| Viewer milestone | Claim [Viewer baseline](issues/94-viewer-baseline.md) with `/research`; then use `/wayfinder`, `/grilling` and `/domain-modeling` for [Milestone boundary](issues/95-milestone-boundary.md). | Evidence-backed current state, then the first 3D selection/edit loop, exclusions, acceptance and stage membership. | Boundary waits on baseline. Planning does not wait for the whole catalogue. Existing delivery gates stay open. |
+| 3D models | Continue [High-impact model families](issues/92-high-impact-model-families.md) with its current claimant; use [Representative visual prototype](issues/88-four-model-visual-pilot.md) and [Visual review](issues/90-visual-approval-gate.md) for human feedback. | Reference-backed refinements within authorized families, exact coverage/fallbacks and explicit visual assessment. | Preserve the claim. Remaining catalogue scope needs [Family coverage](issues/91-approved-family-rollout.md). Coordinate shared source-data changes. |
+
 ## Visual-language review priority — 2026-11-28
 
-Branch 86 contains open review questions. Ticket 87 remains open; ticket 89 records an accepted visual/occupancy separation contract. The 88 pilot exists, while 90 still owns the human visual review and 91 the broader family-rollout decision. The user's direct request authorizes investigation and implementation only for the four families in [92](issues/92-high-impact-model-families.md); it does not close 90/91 or approve the remaining catalogue. Ticket creation alone does not authorize modeling. Research 61 and existing delivery checks remain under their own scope.
+Branch 86 contains open review questions. Ticket 87 remains open; ticket 89 records an accepted visual/occupancy separation contract. The 88 pilot exists, while 90 still owns the human visual review and 91 the broader family-rollout decision. The user's direct request authorizes investigation and implementation only for the four families in [92](issues/92-high-impact-model-families.md); it does not close 90/91 or approve the remaining catalogue. Ticket creation alone does not authorize modeling. Research 61 is resolved as inventory; remaining likeness work stays under 86. [Stress trial](issues/55-stress-trial.md), [Parity trial](issues/56-parity-trial.md) and [Viewer delivery](issues/58-viewer-delivery.md) are resolved (experimental).
 
 ## Open a new chat
 
@@ -32,9 +92,9 @@ Lee `.scratch/vertical-builds/CONTINUE.md`, `OBJECTIVE.md`, `map.md`, `CONTEXT.m
 Do not implement sav_core editor internals. Do not weld belts. Do not geometric-split chains.
 ```
 
-Open next: implement 60 against the [global integration contract](specs/viewer-integration-spec.md), [wire v1](specs/viewer-regional-wire-v1.md), [integration map](specs/viewer-integration-map.md), [minimum visual kit](specs/viewer-initial-coverage.md) and [Phase 1](plans/regional-viewer/PLAN_PHASE_1_core-extract.md). The five readiness gaps are closed by specification; do not spend another session composing missing glue or reopening settled decisions. The six strand specs and 28 per-ticket documents remain supporting decision traceability. Follow the four implementation phases and [final smoke](plans/regional-viewer/PLAN_PHASE_FINAL_smoke.md); all [runtime exit criteria](specs/viewer-exit-criteria.md) remain OPEN. Only an integrated viewer can exercise acceptance 54–56. Do not begin with validation against standalone probes.
+Open next: the specified 3D edit loop is authorised ([Viewer delivery](issues/58-viewer-delivery.md) resolved experimental). [Stress trial](issues/55-stress-trial.md) and [Parity trial](issues/56-parity-trial.md) are resolved. Do not re-implement 60. Do not spend a session composing missing glue or reopening settled contracts. Preserve the [High-impact model families](issues/92-high-impact-model-families.md) claim.
 
-**Spec package (2026-11-25):** settled 3D ticket decisions are consolidated into Regional viewer, Volume selection, Visual presentation, Runtime limits, Browser and desktop, and Save integrity specs. All earlier per-ticket documents are retained, including supporting evidence/gates, the later editor horizon (08), and the explicit missing-modded-fixture record (59). Whole strands remain open for their later campaign work. That historical package did not complete the global spec. The subsequent integration closure now supplies it and the execution plan, but implementation 60, acceptance 54–56 and delivery 58 remain open. Follow the package's precedence rules where older notes mention 14,000, whole-save 3D, two ceilings, Height-view floored geometry or an open modded-save task.
+**Spec package (2026-11-25):** settled 3D ticket decisions are consolidated into Regional viewer, Volume selection, Visual presentation, Runtime limits, Browser and desktop, and Save integrity specs. All earlier per-ticket documents are retained, including supporting evidence/gates, the later editor horizon (08), and the explicit missing-modded-fixture record (59). Whole strands remain open for their later campaign work. That historical package did not complete the global spec. The subsequent integration closure now supplies it; 60, 54, 55, 56 and 58 are resolved (58 experimental). Follow the package's precedence rules where older notes mention 14,000, whole-save 3D, two ceilings, Height-view floored geometry or an open modded-save task.
 
 ## Runtime test (user)
 
@@ -80,9 +140,9 @@ Tickets 12–16 exist. Do not re-chart Next cluster. Do not invent tickets to fi
 
 [Baseline gate](issues/34-baseline-gate.md), [Feasibility gate](issues/41-feasibility-gate.md), [Scene contract](issues/42-scene-contract.md), [Region occupants](issues/43-region-occupants.md), [Budget precheck](issues/44-budget-precheck.md), [Exclusive 3D mode](issues/45-exclusive-3d-mode.md), and [Contract gate](issues/46-contract-gate.md) are resolved. Feasibility was **one HITL** over the six closed probes, not a cluster. **GO**: checkable pose + traces + honest reserves on the measured MX110/Electron environments; Intel iGPU and 600k wasm defer to [Stress trial](issues/55-stress-trial.md). Do not re-grill the gate. Do not emit it as Next cluster. Do not reopen Budget precheck, Region occupants, Scene contract, Contract gate, Baseline gate, fase 0, las seis pruebas, Three.js vs WebGL2, or Feasibility gate.
 
-- **Next ticket:** [Implement the regional 3D viewer](issues/60-regional-viewer-implementation.md).
-- **After implementation:** [Geometry check](issues/54-geometry-check.md), [Stress trial](issues/55-stress-trial.md), and [Parity trial](issues/56-parity-trial.md) are acceptance checks blocked by ticket 60. [Useful viewer](issues/24-3d-observation.md) and [Controlled release](issues/57-controlled-release.md) are resolved. [Viewer delivery](issues/58-viewer-delivery.md) remains downstream of those checks.
-- **Beside, not blocking:** [Terrain study](issues/29-simplified-map.md) (`/research`), [Modded save](issues/59-modded-save.md). Do not put ground on the viewer path.
+- **Next ticket (historical):** [Implement the regional 3D viewer](issues/60-regional-viewer-implementation.md) is **resolved**. [Stress trial](issues/55-stress-trial.md), [Parity trial](issues/56-parity-trial.md) and [Viewer delivery](issues/58-viewer-delivery.md) are resolved (experimental). See Parallel fronts — 2026-12-01.
+- **After implementation:** [Geometry check](issues/54-geometry-check.md), [Stress trial](issues/55-stress-trial.md), [Parity trial](issues/56-parity-trial.md) and [Viewer delivery](issues/58-viewer-delivery.md) are resolved. [Useful viewer](issues/24-3d-observation.md) and [Controlled release](issues/57-controlled-release.md) are resolved. The 3D edit loop is authorised.
+- **Beside, not blocking:** [Modded save](issues/59-modded-save.md). Surface ground is a parallel front (101 first), not this historical cluster.
 - **After contract:** [Contract gate](issues/46-contract-gate.md) → [Implement the regional 3D viewer](issues/60-regional-viewer-implementation.md) → acceptance checks 54–56 → [Viewer delivery](issues/58-viewer-delivery.md). Edits start at [Scene picking](issues/26-scene-picking.md) only after delivery.
 - **Already on the route:** the six probes, [Reserve volumes](issues/50-reserve-volumes.md), [Scene contract](issues/42-scene-contract.md) (regional 3D extract, 2D payload unchanged, budget gate before expensive buffers), [Region occupants](issues/43-region-occupants.md) (isolation volume, conservative AABB, clipped paths, filters hide only), [Budget precheck](issues/44-budget-precheck.md) (admission count, refuse > 8,000 before buffers/replace-2D, same cap wasm and Tauri), and [Schematic 3D bar](issues/08-schematic-3d-bar.md) (later editor-shaped picture). [Cost probe](issues/25-scene-budget.md) refuses above **8,000** occupants. [Renderer probe](issues/18-3d-scene-adapter.md) already picked vanilla Three.js InstancedMesh.
 - **Must not:** implement the regional viewer in a contract chat; reopen Budget precheck, Region occupants, Scene contract, the six probes, or the renderer pick; claim Exclusive 3D mode plus another ticket in one session; treat this GO as a ship; require terrain; steal enter/exit chrome into a closed budget ticket.
@@ -118,7 +178,7 @@ Surveys (do not redo): [current map](research/current-map.md), [peer tools](rese
 | Named-file caps, extension, import | Build package | Horizon |
 | WASD fly; in-world labels; exact orbit chrome; wall transparency; per-object inspection | Height view + Visual presentation | After the viewer contract |
 | Edit-cycle gizmos, rest-of-save, nav cube, interior opacity | Edit controls | After [Viewer delivery](issues/58-viewer-delivery.md) |
-| Terrain mesh integration (switchable, not required) | Visual presentation | After [Terrain study](issues/29-simplified-map.md), and only if funded |
+| Whole-save 3D fly, nav cube, cave voids, official ground textures | Visual presentation | Fog — not Surface ground 101–105 |
 | Clustering vs manual set | Volume selection | Horizon |
 | Two-save workspace vs sequential load | Browser and desktop | Horizon |
 | Local FModel extract after schematic (never in git) | Visual presentation | After schematic ships |

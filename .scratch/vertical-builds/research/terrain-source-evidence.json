@@ -1,0 +1,401 @@
+{
+  "kind": "research evidence, not implementation or visual approval",
+  "inputs": [
+    {
+      "name": "Persistent_Level.json",
+      "bytes": 110894566,
+      "sha256": "e7559458df2e91ebb35c01e60c9db4a9ab2fc26536115eaa6db36860ab2d9bfb"
+    },
+    {
+      "name": "085M34SZ923WS8WSPBXC3089W.json",
+      "bytes": 1526594,
+      "sha256": "8482701ec3a976cdfb83e8d163b3ae6605fb8395e020901dd4fd322726f7888c"
+    },
+    {
+      "name": "Heightmap_0.png",
+      "bytes": 32615,
+      "sha256": "8fe47eb21a2f29d17cf3d0325e0ebae838cab945a1bd29c9128c856d1ba5162c"
+    }
+  ],
+  "persistent": {
+    "objects": 24577,
+    "classes": {
+      "AkComponent": 49,
+      "AkLateReverbComponent": 1,
+      "AkRoomComponent": 1,
+      "AkSpatialAudioVolume": 1,
+      "AkSurfaceReflectorSetComponent": 1,
+      "BlueprintGeneratedClass": 1,
+      "BodySetup": 1062,
+      "BookMark": 6,
+      "BoxComponent": 625,
+      "BP_DestructibleLargeRock_C": 5,
+      "BP_DropPod_C": 29,
+      "BP_FrackingCore_C": 17,
+      "BP_FrackingSatellite_C": 118,
+      "BP_GasPillar_01_C": 2,
+      "BP_GasPillar_02_C": 1,
+      "BP_GasPillar_03_C": 4,
+      "BP_Manta_C": 2,
+      "BP_MinimapCaptureActor_C": 1,
+      "BP_Planet_02_C": 2,
+      "BP_ProfileSpline_C": 58,
+      "BP_ResourceDeposit_C": 1,
+      "BP_ResourceNode_C": 459,
+      "BP_ResourceNodeGeyser_C": 31,
+      "BP_Ship_C": 5,
+      "BP_Sky_Sphere_C": 1,
+      "BP_Spline_C": 2,
+      "BP_TapePickup_C": 3,
+      "BP_TimeOfDaySubsystem_C": 1,
+      "BP_TranslucentWater_C": 26,
+      "BP_VolumeFog_C": 8,
+      "BP_VolumeFogSmall_C": 4,
+      "BP_Water_C": 178,
+      "BP_WaterFallTool_02_C": 9,
+      "BP_WaterPlane_C": 2,
+      "BP_WorldGridGeneratorActor_C": 1,
+      "BP_WorldScannableDataGenerator_C": 1,
+      "BPW_OceanSplineTool_02_C": 30,
+      "BrushComponent": 350,
+      "CapsuleComponent": 19,
+      "ContentBundleManager": 1,
+      "CullDistanceVolume": 1,
+      "DataLayerInstanceWithAsset": 3,
+      "DecalComponent": 74,
+      "DefaultLevelSequenceInstanceData": 6,
+      "DirectionalLight": 2,
+      "DirectionalLightComponent": 2,
+      "Emitter": 1,
+      "ExponentialHeightFog": 1,
+      "ExponentialHeightFogComponent": 1,
+      "FGAlphaNavMesh": 2,
+      "FGAmbientVolume": 49,
+      "FGAtmosphereVolume": 2,
+      "FGBiome": 2,
+      "FGCritterNavMesh": 2,
+      "FGDamageOverTimeVolume": 11,
+      "FGDefaultNavMesh": 2,
+      "FGDotComponent": 18,
+      "FGEliteNavMesh": 2,
+      "FGFoliageRemovalSubsystem": 1,
+      "FGGiraffeNavMesh": 2,
+      "FGInventoryComponent": 29,
+      "FGPowerConnectionComponent": 29,
+      "FGPowerInfoComponent": 29,
+      "FGStaticWorldRainOcclusionManager": 1,
+      "FGWaterVolume": 277,
+      "FGWorldPartitionRuntimeSpatialHash": 1,
+      "FGWorldSettings": 1,
+      "HierarchicalInstancedStaticMeshComponent": 60,
+      "InstancedStaticMeshComponent": 45,
+      "Landscape": 1,
+      "LandscapeMeshProxyComponent": 148,
+      "Level": 1,
+      "LevelSequenceActor": 6,
+      "LevelSequenceBurnInOptions": 6,
+      "MaterialInstanceConstant": 720,
+      "MaterialInstanceDynamic": 423,
+      "Model": 343,
+      "MovieSceneBindingOverrides": 6,
+      "NavigationSystemModuleConfig": 1,
+      "NavMeshBoundsVolume": 1,
+      "NavModifierComponent": 5,
+      "NavModifierVolume": 7,
+      "NiagaraComponent": 98,
+      "ParticleSystemComponent": 1,
+      "Persistent_Level_C": 2,
+      "PlayerStart": 19,
+      "PostProcessVolume": 1,
+      "RecastNavMesh": 9,
+      "SceneCaptureComponent2D": 2,
+      "SceneComponent": 187,
+      "SkeletalMeshComponent": 2,
+      "SkyAtmosphere": 1,
+      "SkyAtmosphereComponent": 1,
+      "SkyLight": 1,
+      "SkyLightComponent": 1,
+      "SpatialHashRuntimeGridInfo": 1,
+      "SphereComponent": 10,
+      "SplineComponent": 90,
+      "SpotLightComponent": 3,
+      "StaticMesh": 720,
+      "StaticMeshActor": 236,
+      "StaticMeshComponent": 1317,
+      "Texture2D": 2160,
+      "VolumetricCloud": 1,
+      "VolumetricCloudComponent": 1,
+      "WindDirectionalSource": 1,
+      "WindDirectionalSourceComponent": 1,
+      "World": 1,
+      "WorldDataLayers": 1,
+      "WorldPartition": 1,
+      "WorldPartitionHLOD": 697,
+      "WorldPartitionLevelStreamingDynamic": 4520,
+      "WorldPartitionLevelStreamingPolicy": 1,
+      "WorldPartitionRuntimeCellDataSpatialHash": 4524,
+      "WorldPartitionRuntimeLevelStreamingCell": 4524
+    },
+    "hlodActorLabelPrefixes": {
+      "WPHLOD_Landscape": 572,
+      "WPHLOD_LandscapeSimple": 125
+    },
+    "embeddedStaticMeshes": 720,
+    "allEmbeddedFirstLodTriangles": 1653301,
+    "landscapeGridMaterialMeshCount": 148,
+    "landscapeGridMaterialFirstLodTriangles": 169203,
+    "classifierWarning": "Material names are evidence, not a semantic landform allowlist."
+  },
+  "landscapeCell": {
+    "classes": {
+      "FGWorldSettings": 1,
+      "LandscapeComponent": 32,
+      "LandscapeHeightfieldCollisionComponent": 32,
+      "LandscapeHeightmapTextureEdgeFixup": 32,
+      "LandscapeMaterialInstanceConstant": 46,
+      "LandscapeStreamingProxy": 2,
+      "LandscapeTextureStorageProviderFactory": 32,
+      "Level": 1,
+      "Model": 1,
+      "NavigationSystemModuleConfig": 1,
+      "SceneComponent": 2,
+      "Texture2D": 66,
+      "World": 1
+    },
+    "sampleComponent": "LandscapeComponent_1220",
+    "sampleTransform": {
+      "RelativeLocation": {
+        "X": -50800.0,
+        "Y": -304800.0,
+        "Z": 100.0
+      },
+      "RelativeScale3D": {
+        "X": 100.0,
+        "Y": 100.0,
+        "Z": 100.0
+      }
+    },
+    "heightPng": {
+      "decodedLocalZRange": [
+        -83.7421875,
+        -61.40625
+      ],
+      "decodedWorldZMRange": [
+        -82.7421875,
+        -60.40625
+      ],
+      "cachedBoundsRangeMatches": true
+    },
+    "spacingExperiment": [
+      {
+        "spacingM": 1,
+        "samplesPerSide": 128,
+        "medianAbsErrorM": 0.0,
+        "p95AbsErrorM": 0.0,
+        "maxAbsErrorM": 0.0
+      },
+      {
+        "spacingM": 2,
+        "samplesPerSide": 65,
+        "medianAbsErrorM": 0.0078125,
+        "p95AbsErrorM": 0.125,
+        "maxAbsErrorM": 1.38671875
+      },
+      {
+        "spacingM": 4,
+        "samplesPerSide": 33,
+        "medianAbsErrorM": 0.029296875,
+        "p95AbsErrorM": 0.26953125,
+        "maxAbsErrorM": 1.1865234375
+      },
+      {
+        "spacingM": 8,
+        "samplesPerSide": 17,
+        "medianAbsErrorM": 0.08314732142855519,
+        "p95AbsErrorM": 0.5583147321428612,
+        "maxAbsErrorM": 1.5288783482142918
+      },
+      {
+        "spacingM": 16,
+        "samplesPerSide": 9,
+        "medianAbsErrorM": 0.259033203125,
+        "p95AbsErrorM": 1.145751953125,
+        "maxAbsErrorM": 2.3687500000000057
+      }
+    ],
+    "limitation": "One 127m square underwater patch; excludes hard landforms, boundaries, normals and topology."
+  },
+  "glbDiagnostics": [
+    {
+      "name": "StaticMesh_418.glb",
+      "bytes": 134280,
+      "sha256": "e8374190635018cdad421f5006630d61befee75c2b7e86a8bed0a96e4b94506b",
+      "images": 0,
+      "triangles": 954,
+      "positions": [
+        {
+          "count": 1167,
+          "min": [
+            -2504.68896484375,
+            -57.58059310913086,
+            -1487.911376953125
+          ],
+          "max": [
+            -2182.0361328125,
+            120.01853942871094,
+            -1137.8323974609375
+          ]
+        }
+      ],
+      "coordinateWarning": "GLB accessor axes are not save XYZ; compare with source bounds before conversion."
+    },
+    {
+      "name": "StaticMesh_112.glb",
+      "bytes": 454916,
+      "sha256": "2883d0fc47ed8ecf4108c32958dcb7586b78a02cbc1fc8a35a94c5bf56b6902c",
+      "images": 0,
+      "triangles": 7159,
+      "positions": [
+        {
+          "count": 3791,
+          "min": [
+            -2032,
+            -27.0078125,
+            0
+          ],
+          "max": [
+            -1524,
+            224.6015625,
+            508
+          ]
+        }
+      ],
+      "coordinateWarning": "GLB accessor axes are not save XYZ; compare with source bounds before conversion."
+    }
+  ],
+  "costs": {
+    "mapCropSpanM": 7499.612160000001,
+    "kind": "analytical; no FPS, GPU timing or heap measurements",
+    "rows": [
+      {
+        "cellM": 16,
+        "samplesPerSide": 470,
+        "wholeCropUint16Bytes": 441800,
+        "wholeCropValidityBitsetBytes": 27613,
+        "regions": [
+          {
+            "widthM": 400,
+            "vertices": 676,
+            "triangles": 1250,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 25752
+          },
+          {
+            "widthM": 2000,
+            "vertices": 15876,
+            "triangles": 31250,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 616152
+          }
+        ]
+      },
+      {
+        "cellM": 8,
+        "samplesPerSide": 939,
+        "wholeCropUint16Bytes": 1763442,
+        "wholeCropValidityBitsetBytes": 110216,
+        "regions": [
+          {
+            "widthM": 400,
+            "vertices": 2601,
+            "triangles": 5000,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 100227
+          },
+          {
+            "widthM": 2000,
+            "vertices": 63001,
+            "triangles": 125000,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 2451027
+          }
+        ]
+      },
+      {
+        "cellM": 4,
+        "samplesPerSide": 1876,
+        "wholeCropUint16Bytes": 7038752,
+        "wholeCropValidityBitsetBytes": 439922,
+        "regions": [
+          {
+            "widthM": 400,
+            "vertices": 10201,
+            "triangles": 20000,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 395427
+          },
+          {
+            "widthM": 2000,
+            "vertices": 251001,
+            "triangles": 500000,
+            "indexBits": 32,
+            "attributeAndIndexBytes": 12777027
+          }
+        ]
+      },
+      {
+        "cellM": 2,
+        "samplesPerSide": 3751,
+        "wholeCropUint16Bytes": 28140002,
+        "wholeCropValidityBitsetBytes": 1758751,
+        "regions": [
+          {
+            "widthM": 400,
+            "vertices": 40401,
+            "triangles": 80000,
+            "indexBits": 16,
+            "attributeAndIndexBytes": 1570827
+          },
+          {
+            "widthM": 2000,
+            "vertices": 1002001,
+            "triangles": 2000000,
+            "indexBits": 32,
+            "attributeAndIndexBytes": 51054027
+          }
+        ]
+      },
+      {
+        "cellM": 1,
+        "samplesPerSide": 7501,
+        "wholeCropUint16Bytes": 112530002,
+        "wholeCropValidityBitsetBytes": 7033126,
+        "regions": [
+          {
+            "widthM": 400,
+            "vertices": 160801,
+            "triangles": 320000,
+            "indexBits": 32,
+            "attributeAndIndexBytes": 8181627
+          },
+          {
+            "widthM": 2000,
+            "vertices": 4004001,
+            "triangles": 8000000,
+            "indexBits": 32,
+            "attributeAndIndexBytes": 204108027
+          }
+        ]
+      }
+    ]
+  },
+  "notProven": [
+    "whole-map coverage",
+    "whole-map transform",
+    "node grounding",
+    "landmark topology",
+    "selected resolution",
+    "runtime budget",
+    "redistribution permission"
+  ]
+}

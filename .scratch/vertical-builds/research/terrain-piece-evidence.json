@@ -1,0 +1,955 @@
+{
+  "kind": "source properties/bounds census, not solid geometry or visual acceptance",
+  "sourceSha256": "e7559458df2e91ebb35c01e60c9db4a9ab2fc26536115eaa6db36860ab2d9bfb",
+  "perimeterSha256": "d37f5011dd8d151c1bb760eb654bfe0d33b2f584fa7892a63fbc090ae9e480f4",
+  "scanIndexSha256": "862b1e75f8539aa03a696b3021615f3e03c8738fc682b4e2cb406c4602088740",
+  "verifiedCellDigest": "e1780173ea143dbdddb6d65b0884d3806f0f38c817ae6e1ad2ba28dca10511e2",
+  "completeWithinDeclaredScope": true,
+  "scope": "All existing generated MainGrid and LandscapeGrid packages referenced by the persistent spatial index; all hierarchy levels, no perimeter filter. Not Foliage/Exploration grids.",
+  "missingReferencedPackages": [
+    {
+      "cell": "63E9MV1K9YX0LB9WRIJPSCTKH",
+      "grid": "LandscapeGrid",
+      "hierarchyLevel": 9,
+      "contentBoundsCm": {
+        "Min": {
+          "X": -304800.0,
+          "Y": -404011.06,
+          "Z": -44063.76
+        },
+        "Max": {
+          "X": 146806.11,
+          "Y": 203200.0,
+          "Z": 4948.945
+        },
+        "IsValid": 1
+      },
+      "positionCm": null,
+      "extentCm": 13107200.0
+    },
+    {
+      "cell": "F4MH2ME53HVH7ZWCO1A7YB3NL",
+      "grid": "MainGrid",
+      "hierarchyLevel": 11,
+      "contentBoundsCm": {
+        "Min": {
+          "X": -20480000000.0,
+          "Y": -20480000000.0,
+          "Z": -20480000000.0
+        },
+        "Max": {
+          "X": 20480000000.0,
+          "Y": 20480000000.0,
+          "Z": 20480000000.0
+        },
+        "IsValid": 1
+      },
+      "positionCm": null,
+      "extentCm": 13107200.0
+    }
+  ],
+  "gridMetadataCounts": {
+    "MainGrid": 2209,
+    "HLOD0_256m_1023m": 574,
+    "ExplorationGrid": 760,
+    "ExplorationGridFar": 346,
+    "FoliageGrid": 491,
+    "LandscapeGrid": 144
+  },
+  "scannedPackages": {
+    "MainGrid": 2208,
+    "LandscapeGrid": 143
+  },
+  "scannedHierarchyLevels": {
+    "MainGrid:2": 121,
+    "MainGrid:0": 1862,
+    "MainGrid:1": 144,
+    "MainGrid:3": 47,
+    "LandscapeGrid:0": 133,
+    "MainGrid:4": 19,
+    "LandscapeGrid:4": 2,
+    "MainGrid:5": 9,
+    "MainGrid:6": 2,
+    "LandscapeGrid:7": 1,
+    "LandscapeGrid:6": 1,
+    "LandscapeGrid:5": 1,
+    "LandscapeGrid:3": 3,
+    "MainGrid:8": 1,
+    "MainGrid:10": 1,
+    "MainGrid:11": 1,
+    "LandscapeGrid:2": 1,
+    "LandscapeGrid:8": 1,
+    "MainGrid:7": 1
+  },
+  "rawPropertiesBytes": 306996416,
+  "classesByGrid": {
+    "MainGrid": {
+      "AkComponent": 1611,
+      "BodySetup": 2345,
+      "BrushComponent": 930,
+      "FGAmbientVolume": 764,
+      "FGCliffActor": 7069,
+      "FGWorldSettings": 2208,
+      "Level": 2208,
+      "Model": 3138,
+      "NavigationSystemModuleConfig": 2208,
+      "StaticMeshActor": 15251,
+      "StaticMeshComponent": 29128,
+      "World": 2208,
+      "BoxComponent": 918,
+      "BP_ResourceDeposit_C": 2661,
+      "BP_River_PROT_C": 130,
+      "FGAmbientSoundSpline": 135,
+      "FGSoundSplineComponent": 135,
+      "SplineComponent": 328,
+      "SplineMeshComponent": 1414,
+      "BP_NutBush_C": 93,
+      "BP_DestructibleFoliage_C": 351,
+      "BP_LakeWater_C": 9,
+      "DecalActor": 105,
+      "DecalComponent": 393,
+      "FGAtmosphereVolume": 157,
+      "FGBiome": 157,
+      "MaterialInstanceDynamic": 14,
+      "NiagaraActor": 46,
+      "NiagaraComponent": 1553,
+      "BP_BerryBush_C": 226,
+      "InstancedStaticMeshComponent": 1136,
+      "Emitter": 63,
+      "ParticleSystemComponent": 63,
+      "BP_CrashSiteDebris_C": 122,
+      "BP_DebrisActor_02_C": 236,
+      "SceneComponent": 1191,
+      "BP_CaveFloor_C": 61,
+      "BP_WaterFallTool_02_C": 182,
+      "BP_DebrisActor_01_C": 4,
+      "BP_DebrisActor_03_C": 119,
+      "BP_DropPod_C": 89,
+      "FGInventoryComponent": 89,
+      "FGItemPickup_Spawnable": 703,
+      "FGPowerConnectionComponent": 89,
+      "FGPowerInfoComponent": 89,
+      "BP_Shroom_01_C": 63,
+      "BP_Ship_C": 65,
+      "BP_CaveFogPlane_C": 33,
+      "FGWaterVolume": 2,
+      "PostProcessVolume": 1,
+      "NavLinkCustomComponent": 2,
+      "NavLinkProxy": 2,
+      "Actor": 4,
+      "BP_Water_C": 2,
+      "BPW_OceanSplineTool_02_C": 1,
+      "HierarchicalInstancedStaticMeshComponent": 2,
+      "BP_UnlockPickup_Customization_C": 1,
+      "SphereComponent": 1,
+      "MaterialInstanceConstant": 1,
+      "StaticMesh": 1,
+      "Texture2D": 3,
+      "WorldPartitionHLOD": 1,
+      "BP_VolumeGas_01_C": 1,
+      "BlockingVolume": 2,
+      "MusicCaveSplineBP_C": 1,
+      "FGDamageOverTimeVolume": 4,
+      "FGDotComponent": 4,
+      "NiagaraDataInterfaceCurve": 5,
+      "BP_PeakGameplay_C": 1,
+      "FGRiverSpline": 1,
+      "LandscapeGizmoActiveActor": 1
+    },
+    "LandscapeGrid": {
+      "FGWorldSettings": 143,
+      "LandscapeComponent": 2289,
+      "LandscapeHeightfieldCollisionComponent": 2289,
+      "LandscapeHeightmapTextureEdgeFixup": 2289,
+      "LandscapeMaterialInstanceConstant": 3717,
+      "LandscapeStreamingProxy": 149,
+      "LandscapeTextureStorageProviderFactory": 2289,
+      "Level": 143,
+      "Model": 143,
+      "NavigationSystemModuleConfig": 143,
+      "SceneComponent": 149,
+      "Texture2D": 5462,
+      "World": 143,
+      "StaticMeshActor": 80,
+      "StaticMeshComponent": 80
+    }
+  },
+  "sourceAssetBounds": {
+    "success": 226,
+    "failures": []
+  },
+  "directStaticMeshComponents": {
+    "uniqueReferencedAssets": 226,
+    "byAssetFamily": {
+      "Rock/Cliff": 12268,
+      "Rock/Rubble": 1471,
+      "Foliage/Trees": 455,
+      "Caves": 914,
+      "Rock/Arc": 1006,
+      "Rock/Boulder": 74,
+      "Rock/DesertRock": 5813,
+      "other": 2609,
+      "Foliage/Coral": 292,
+      "Rock/CaveFloor": 90,
+      "Rock/SeaRock": 74,
+      "Rock/BoneStructures": 31,
+      "Rock/SmoothRock": 6,
+      "Rock/Ribrock": 12,
+      "Rock/Pebble": 3,
+      "Foliage/Grass": 2
+    },
+    "arcAssets": {
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_01": 34,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_02": 21,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_03": 24,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_04": 22,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_05": 29,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_06": 96,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_07": 20,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_01": 59,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_02": 37,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_03": 100,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_04": 79,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_Merged_001": 1,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_Merged_002": 1,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_01": 56,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_02": 57,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_03": 69,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_01": 32,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_02": 71,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_03": 41,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_04": 35,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcStump_01": 24,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcStump_02": 9,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcStump_03": 10,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/Arc_Center": 16,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/SM_ArcNode_01": 2,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/SM_BrokenArc_01": 48,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/SM_Sprinkler_01": 6,
+      "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/SM_Sprinkler_02": 7
+    },
+    "skippedForWorldBounds": {
+      "missing-mesh-reference": 4088,
+      "attached-child-needs-transform-composition": 1770,
+      "bounds-with-omitted-serialized-origin-or-extent": 3
+    },
+    "rootBoxesMeasured": 23347,
+    "rootBoxPerimeterOverlap": {
+      "root-boxes-overlapping-perimeter": 23278,
+      "root-boxes-outside-perimeter": 69
+    }
+  },
+  "perimeterOverlappingRootBoxSizeSensitivity": {
+    "Caves": {
+      "measuredRootComponents": 914,
+      "maxScaledExtentM": {
+        "min": 1.4135237759973998,
+        "p50": 18.96459189419,
+        "p95": 81.799917675,
+        "max": 262.17016875
+      },
+      "retainedBySizeOnly": {
+        "16": 521,
+        "32": 265,
+        "50": 142,
+        "64": 80,
+        "100": 31
+      }
+    },
+    "Foliage/Coral": {
+      "measuredRootComponents": 292,
+      "maxScaledExtentM": {
+        "min": 11.079148199999999,
+        "p50": 64.34424603672,
+        "p95": 94.99703626046399,
+        "max": 112.73181515368
+      },
+      "retainedBySizeOnly": {
+        "16": 291,
+        "32": 278,
+        "50": 176,
+        "64": 149,
+        "100": 11
+      }
+    },
+    "Foliage/Grass": {
+      "measuredRootComponents": 2,
+      "maxScaledExtentM": {
+        "min": 1.7999902,
+        "p50": 1.7999902,
+        "p95": 1.7999902,
+        "max": 1.7999902
+      },
+      "retainedBySizeOnly": {
+        "16": 0,
+        "32": 0,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Foliage/Trees": {
+      "measuredRootComponents": 455,
+      "maxScaledExtentM": {
+        "min": 4.0484534000000005,
+        "p50": 78.12997,
+        "p95": 139.32697199999998,
+        "max": 170.92224232508798
+      },
+      "retainedBySizeOnly": {
+        "16": 419,
+        "32": 367,
+        "50": 332,
+        "64": 263,
+        "100": 133
+      }
+    },
+    "Rock/Arc": {
+      "measuredRootComponents": 995,
+      "maxScaledExtentM": {
+        "min": 2.8627908000000004,
+        "p50": 35.041868608508,
+        "p95": 174.14629500000004,
+        "max": 551.4632675
+      },
+      "retainedBySizeOnly": {
+        "16": 762,
+        "32": 516,
+        "50": 356,
+        "64": 273,
+        "100": 162
+      }
+    },
+    "Rock/BoneStructures": {
+      "measuredRootComponents": 31,
+      "maxScaledExtentM": {
+        "min": 10.069388600000002,
+        "p50": 44.053575124999995,
+        "p95": 153.60620713362198,
+        "max": 232.18561845421317
+      },
+      "retainedBySizeOnly": {
+        "16": 27,
+        "32": 19,
+        "50": 13,
+        "64": 7,
+        "100": 5
+      }
+    },
+    "Rock/Boulder": {
+      "measuredRootComponents": 74,
+      "maxScaledExtentM": {
+        "min": 1.0570356274185,
+        "p50": 7.973351771461202,
+        "p95": 18.227514101634,
+        "max": 21.026069403624
+      },
+      "retainedBySizeOnly": {
+        "16": 6,
+        "32": 0,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Rock/CaveFloor": {
+      "measuredRootComponents": 89,
+      "maxScaledExtentM": {
+        "min": 28.18748,
+        "p50": 130.230352,
+        "p95": 661.04297171696,
+        "max": 2912.1574752227198
+      },
+      "retainedBySizeOnly": {
+        "16": 89,
+        "32": 84,
+        "50": 84,
+        "64": 76,
+        "100": 70
+      }
+    },
+    "Rock/Cliff": {
+      "measuredRootComponents": 12233,
+      "maxScaledExtentM": {
+        "min": 2.039719,
+        "p50": 51.11072,
+        "p95": 146.790181440608,
+        "max": 5644.487833
+      },
+      "retainedBySizeOnly": {
+        "16": 11018,
+        "32": 8732,
+        "50": 6330,
+        "64": 4389,
+        "100": 1910
+      }
+    },
+    "Rock/DesertRock": {
+      "measuredRootComponents": 5792,
+      "maxScaledExtentM": {
+        "min": 3.4521762800000007,
+        "p50": 43.8478425,
+        "p95": 111.03529200000001,
+        "max": 379.1885285
+      },
+      "retainedBySizeOnly": {
+        "16": 5296,
+        "32": 3959,
+        "50": 2654,
+        "64": 1411,
+        "100": 442
+      }
+    },
+    "Rock/Pebble": {
+      "measuredRootComponents": 3,
+      "maxScaledExtentM": {
+        "min": 1.02289428,
+        "p50": 1.578501,
+        "p95": 1.578501,
+        "max": 1.578501
+      },
+      "retainedBySizeOnly": {
+        "16": 0,
+        "32": 0,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Rock/Ribrock": {
+      "measuredRootComponents": 12,
+      "maxScaledExtentM": {
+        "min": 7.218893600000001,
+        "p50": 14.437787200000002,
+        "p95": 36.094468,
+        "max": 36.094468
+      },
+      "retainedBySizeOnly": {
+        "16": 1,
+        "32": 1,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Rock/Rubble": {
+      "measuredRootComponents": 1471,
+      "maxScaledExtentM": {
+        "min": 1.79249008125,
+        "p50": 23.246166,
+        "p95": 37.3144250625,
+        "max": 63.926956499999996
+      },
+      "retainedBySizeOnly": {
+        "16": 1226,
+        "32": 151,
+        "50": 6,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Rock/SeaRock": {
+      "measuredRootComponents": 74,
+      "maxScaledExtentM": {
+        "min": 5.7303735,
+        "p50": 22.308294424176,
+        "p95": 36.13512,
+        "max": 41.304418751064006
+      },
+      "retainedBySizeOnly": {
+        "16": 51,
+        "32": 10,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "Rock/SmoothRock": {
+      "measuredRootComponents": 6,
+      "maxScaledExtentM": {
+        "min": 2.6963056410440003,
+        "p50": 8.308963330654,
+        "p95": 11.937634000000001,
+        "max": 11.937634000000001
+      },
+      "retainedBySizeOnly": {
+        "16": 0,
+        "32": 0,
+        "50": 0,
+        "64": 0,
+        "100": 0
+      }
+    },
+    "other": {
+      "measuredRootComponents": 835,
+      "maxScaledExtentM": {
+        "min": 0.18045786,
+        "p50": 1.0534268,
+        "p95": 16.84015875,
+        "max": 94.72344
+      },
+      "retainedBySizeOnly": {
+        "16": 44,
+        "32": 8,
+        "50": 2,
+        "64": 1,
+        "100": 0
+      }
+    }
+  },
+  "examples": {
+    "/Arc/": [
+      {
+        "cell": "D046W3DGGU7EXE8JBZ9209L8T",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_02",
+        "ownerClass": "StaticMeshActor",
+        "label": "ArcSmall_02",
+        "family": "Rock/Arc",
+        "worldAabbMinM": [
+          -220.9048191297,
+          -441.0768952444534,
+          201.6386077075389
+        ],
+        "worldAabbMaxM": [
+          -220.5326690497,
+          -438.5467485141025,
+          204.8257464091563
+        ],
+        "worldAabbSpanM": [
+          0.3721500800000115,
+          2.530146730350907,
+          3.1871387016173855
+        ],
+        "scaledLocalBoxSpanM": [
+          0.37215008000000005,
+          2.8627908000000004,
+          2.0425470000000003
+        ],
+        "maxScaledSpanM": 2.8627908000000004,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "EOR0KLTCXO1CZ255FIPQB1DNP",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcCrooked_02",
+        "ownerClass": "StaticMeshActor",
+        "label": "ArcCrooked_3",
+        "family": "Rock/Arc",
+        "worldAabbMinM": [
+          3918.8194929912756,
+          -2093.840094676254,
+          38.58443679918693
+        ],
+        "worldAabbMaxM": [
+          3951.840218012232,
+          -2072.232362459247,
+          78.1608659955621
+        ],
+        "worldAabbSpanM": [
+          33.020725020956434,
+          21.607732217007197,
+          39.57642919637517
+        ],
+        "scaledLocalBoxSpanM": [
+          9.2021973151504,
+          16.667796593434,
+          35.041868608508
+        ],
+        "maxScaledSpanM": 35.041868608508,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "AO6X4Q1CKPUQNW6134JQQUK9W",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_04",
+        "ownerClass": "StaticMeshActor",
+        "label": "ArcLarge_29",
+        "family": "Rock/Arc",
+        "worldAabbMinM": [
+          1961.8490759571932,
+          -2298.963354443746,
+          102.24158113355865
+        ],
+        "worldAabbMaxM": [
+          2055.8917157782366,
+          -1720.509624785959,
+          389.31724108190616
+        ],
+        "worldAabbSpanM": [
+          94.0426398210434,
+          578.4537296577871,
+          287.0756599483475
+        ],
+        "scaledLocalBoxSpanM": [
+          43.937125699999996,
+          551.4632675,
+          194.26513899999998
+        ],
+        "maxScaledSpanM": 551.4632675,
+        "perimeterOverlap": true
+      }
+    ],
+    "Bridge_01": [
+      {
+        "cell": "4O5FCN85Z18JXS2DQFOZRZXQE",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Bridge_01",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_DesertRock_Bridge_90",
+        "family": "Rock/DesertRock",
+        "worldAabbMinM": [
+          3754.4543335822277,
+          -2793.5764391426596,
+          19.22936403012555
+        ],
+        "worldAabbMaxM": [
+          3760.9524842376914,
+          -2786.8638773703574,
+          20.579635240713337
+        ],
+        "worldAabbSpanM": [
+          6.498150655463633,
+          6.7125617723022515,
+          1.3502712105877883
+        ],
+        "scaledLocalBoxSpanM": [
+          2.131761346956576,
+          7.131002185296,
+          1.177211415299832
+        ],
+        "maxScaledSpanM": 7.131002185296,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "5GOT4Y9096IMHTLF5MMFHRPVT",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Bridge_01",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_DesertRock_Bridge_9",
+        "family": "Rock/DesertRock",
+        "worldAabbMinM": [
+          3770.090223879277,
+          -1424.8451989292014,
+          43.69409545536201
+        ],
+        "worldAabbMaxM": [
+          3812.2150272993063,
+          -1389.7602599211853,
+          55.80384436635788
+        ],
+        "worldAabbSpanM": [
+          42.124803420029366,
+          35.084939008016136,
+          12.109748910995869
+        ],
+        "scaledLocalBoxSpanM": [
+          12.6697614,
+          42.3819,
+          6.996556050000001
+        ],
+        "maxScaledSpanM": 42.3819,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "4BXYXP2OKC0C2HRMQYLJQJ8C6",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Bridge_01",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_DesertRock_Bridge_7",
+        "family": "Rock/DesertRock",
+        "worldAabbMinM": [
+          2147.8259925964494,
+          -2598.8426309340202,
+          83.50868273972792
+        ],
+        "worldAabbMaxM": [
+          2288.3328934586066,
+          -2429.542397111138,
+          130.86339541052337
+        ],
+        "worldAabbSpanM": [
+          140.50690086215718,
+          169.3002338228821,
+          47.35471267079545
+        ],
+        "scaledLocalBoxSpanM": [
+          50.6790456,
+          169.5276,
+          27.986224200000002
+        ],
+        "maxScaledSpanM": 169.5276,
+        "perimeterOverlap": true
+      }
+    ],
+    "PlateauShell": [
+      {
+        "cell": "CNDQYVRTEDSXCJROS98RH6AGK",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Coral/PlateauShell/PlateauShell",
+        "ownerClass": "StaticMeshActor",
+        "label": "PlateauShell7",
+        "family": "Foliage/Coral",
+        "worldAabbMinM": [
+          570.7443004079906,
+          -2106.853860895251,
+          -11.2309681
+        ],
+        "worldAabbMaxM": [
+          591.8556967621491,
+          -2092.7461398630107,
+          -8.0969986
+        ],
+        "worldAabbSpanM": [
+          21.1113963541585,
+          14.107721032240079,
+          3.133969500000001
+        ],
+        "scaledLocalBoxSpanM": [
+          19.330491,
+          9.4257846,
+          3.1339695
+        ],
+        "maxScaledSpanM": 19.330491,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "81AEPBME9VJI2MU94CGDT2DME",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Coral/PlateauShell/PlateauShell",
+        "ownerClass": "StaticMeshActor",
+        "label": "PlateauShell15",
+        "family": "Foliage/Coral",
+        "worldAabbMinM": [
+          571.3220174007706,
+          -1613.1432954963734,
+          -20.503227000000003
+        ],
+        "worldAabbMaxM": [
+          640.8779751183331,
+          -1547.6566982263962,
+          -10.056662
+        ],
+        "worldAabbSpanM": [
+          69.55595771756248,
+          65.48659726997721,
+          10.446565000000003
+        ],
+        "scaledLocalBoxSpanM": [
+          64.43497,
+          31.419282,
+          10.446565
+        ],
+        "maxScaledSpanM": 64.43497,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "F4FHQN12LSVM0F6C4GL7RL2S5",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Coral/PlateauShell/PlateauShell",
+        "ownerClass": "StaticMeshActor",
+        "label": "PlateauShell40",
+        "family": "Foliage/Coral",
+        "worldAabbMinM": [
+          1783.0425856840986,
+          1766.8186487620549,
+          -5.150982721687212
+        ],
+        "worldAabbMaxM": [
+          1900.4233989738966,
+          1889.1724906776208,
+          29.663949783375884
+        ],
+        "worldAabbSpanM": [
+          117.38081328979797,
+          122.35384191556591,
+          34.8149325050631
+        ],
+        "scaledLocalBoxSpanM": [
+          112.73181515368,
+          54.969416307408004,
+          18.27672511636
+        ],
+        "maxScaledSpanM": 112.73181515368,
+        "perimeterOverlap": true
+      }
+    ],
+    "BalloonTree": [
+      {
+        "cell": "8MAO9U8GI1CQSXU4ZOTGGSN7S",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Trees/HuegelainenTree/SM_BalloonTreeKid",
+        "ownerClass": "BP_DestructibleFoliage_C",
+        "label": null,
+        "family": "Foliage/Trees",
+        "worldAabbMinM": [
+          3002.4105143111797,
+          -10.015285914155152,
+          8.77512487406622
+        ],
+        "worldAabbMaxM": [
+          3005.099101612884,
+          -7.500074774954393,
+          19.067353526872317
+        ],
+        "worldAabbSpanM": [
+          2.6885873017045014,
+          2.5152111392007592,
+          10.292228652806097
+        ],
+        "scaledLocalBoxSpanM": [
+          2.68858730170404,
+          2.51521113920076,
+          10.2922286528061
+        ],
+        "maxScaledSpanM": 10.2922286528061,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "CVSAUKDR3B6CBT07Y4YRDI17Z",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Trees/HuegelainenTree/SM_BalloonTree_01",
+        "ownerClass": "BP_DestructibleFoliage_C",
+        "label": null,
+        "family": "Foliage/Trees",
+        "worldAabbMinM": [
+          2208.427030523827,
+          383.89964503767027,
+          -5.7524793732254365
+        ],
+        "worldAabbMaxM": [
+          2225.2502824944672,
+          400.7092417382665,
+          63.405747580127844
+        ],
+        "worldAabbSpanM": [
+          16.823251970640285,
+          16.809596700596217,
+          69.15822695335328
+        ],
+        "scaledLocalBoxSpanM": [
+          14.56220384636464,
+          14.578911780843042,
+          69.15822695335328
+        ],
+        "maxScaledSpanM": 69.15822695335328,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "DQ6FMSFV024PIC0LF59W6E9NF",
+        "asset": "/Game/FactoryGame/World/Environment/Foliage/Trees/HuegelainenTree/SM_BalloonTree_01",
+        "ownerClass": "BP_DestructibleFoliage_C",
+        "label": null,
+        "family": "Foliage/Trees",
+        "worldAabbMinM": [
+          -222.42963550891815,
+          759.046785524759,
+          218.017853212976
+        ],
+        "worldAabbMaxM": [
+          -174.3627714781647,
+          807.1329120549631,
+          388.94009553806404
+        ],
+        "worldAabbSpanM": [
+          48.066864030753464,
+          48.08612653020407,
+          170.92224232508804
+        ],
+        "scaledLocalBoxSpanM": [
+          35.98999922734399,
+          36.031292327984,
+          170.92224232508798
+        ],
+        "maxScaledSpanM": 170.92224232508798,
+        "perimeterOverlap": true
+      }
+    ],
+    "/Rubble/": [
+      {
+        "cell": "CFYWPWD6TCJ9HINDJHBUNZJ61",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Rubble/Mesh/SM_RockPile_02",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_RockPile_3",
+        "family": "Rock/Rubble",
+        "worldAabbMinM": [
+          312.4934865502097,
+          1578.1101253921036,
+          -178.32527294051206
+        ],
+        "worldAabbMaxM": [
+          314.43997896645305,
+          1580.4156467026407,
+          -176.96745486253258
+        ],
+        "worldAabbSpanM": [
+          1.946492416243359,
+          2.3055213105371877,
+          1.3578180779794877
+        ],
+        "scaledLocalBoxSpanM": [
+          1.79249008125,
+          1.2286575125,
+          0.9254204437499999
+        ],
+        "maxScaledSpanM": 1.79249008125,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "7G69OI2AT80UTBZPDXP6UKSFD",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Rubble/Mesh/SM_Rubble_01",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_Rubble_38",
+        "family": "Rock/Rubble",
+        "worldAabbMinM": [
+          1695.132657077,
+          555.500592232,
+          -1.3125168
+        ],
+        "worldAabbMaxM": [
+          1716.481951077,
+          578.746758232,
+          2.7228872
+        ],
+        "worldAabbSpanM": [
+          21.3492940000001,
+          23.246166000000017,
+          4.035404
+        ],
+        "scaledLocalBoxSpanM": [
+          21.349294,
+          23.246166,
+          4.035404
+        ],
+        "maxScaledSpanM": 23.246166,
+        "perimeterOverlap": true
+      },
+      {
+        "cell": "79Q7OBRR4BAE0N6QBK6N8FW44",
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Rubble/Mesh/SM_Rubble_01",
+        "ownerClass": "StaticMeshActor",
+        "label": "SM_Rubble_21",
+        "family": "Rock/Rubble",
+        "worldAabbMinM": [
+          -2013.33519303825,
+          -22.498371361999997,
+          104.5155788
+        ],
+        "worldAabbMaxM": [
+          -1954.6246345382501,
+          41.428585137999995,
+          115.6129398
+        ],
+        "worldAabbSpanM": [
+          58.710558499999934,
+          63.92695649999999,
+          11.097361000000006
+        ],
+        "scaledLocalBoxSpanM": [
+          58.7105585,
+          63.926956499999996,
+          11.097361
+        ],
+        "maxScaledSpanM": 63.926956499999996,
+        "perimeterOverlap": true
+      }
+    ]
+  },
+  "limits": [
+    "MainGrid and LandscapeGrid only; not Foliage/Exploration grids or all source classes",
+    "Counts are source actors/components, not unique physical landforms; no automatic semantic acceptance",
+    "Root boxes only: attached components, spline deformations and instanced placements need separate composition",
+    "World AABB is a conservative spatial bound; box volume is not solid material volume or proof of contact",
+    "Existing generated perimeter/source version parity is not proven; overlap is only candidate broadphase",
+    "No source mesh geometry or terrain texture was exported by this census"
+  ]
+}

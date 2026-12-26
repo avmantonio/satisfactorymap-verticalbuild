@@ -43,8 +43,8 @@ Every item has explicit pass/fail details in [FINAL_smoke](../plans/regional-vie
 | --- | --- | --- |
 | S-01 | 54 geometry: real named save regions and minimum recipe comparison sheet; truthful approximation/uncertainty, transform exceptions and static-path clipping | OPEN |
 | S-02 | 60/56 product loop: enter/Back/re-enter, edits/undo outside 3D, persistence, filters/Z, empty/refusal/readout, keyboard and narrow viewport | OPEN |
-| S-03 | 56 parity: actual localhost and hosted-browser environment with intended headers plus rebuilt Tauri/CSP; same queries, entry/exit and incumbent 2D editor behavior | OPEN |
-| S-04 | 55 stress: admission boundary, actual dense/large WASM co-residence, hardware coverage, 20 repeated comparable visits, injected failure/recovery and resource release | OPEN |
+| S-03 | 56 parity: actual localhost and hosted-browser environment with intended headers plus rebuilt Tauri/CSP; same queries, entry/exit and incumbent 2D editor behavior | RESOLVED 2026-12-01 on this fork (localhost + rebuilt Tauri). Hosted Pages / satisfactorymap.net out of scope (upstream, not this repo). |
+| S-04 | 55 stress: admission boundary, actual dense/large WASM co-residence, hardware coverage, 20 repeated comparable visits, injected failure/recovery and resource release | RESOLVED 2026-12-01 on available hardware (solo stress + named-cube wasm n=1085). Intel iGPU / 600k-wasm-on-that-GPU out of scope (no such machine; user close). |
 
 ### Repeated-visit measurement
 

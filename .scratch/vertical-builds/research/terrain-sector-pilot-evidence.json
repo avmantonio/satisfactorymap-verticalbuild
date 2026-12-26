@@ -1,0 +1,1376 @@
+{
+  "kind": "research pilot; no production terrain, user approval or full topology proof",
+  "heights": {
+    "kind": "native base heights only; source masks and independent rock topology not validated",
+    "sectors": [
+      {
+        "id": "plateau",
+        "minXYM": [
+          2286,
+          -2286
+        ],
+        "extentM": 254,
+        "worldHeightRangeM": [
+          10.15625,
+          17.7109375
+        ],
+        "nativeSeamMaxDifferenceM": 0.0,
+        "tileChecks": [
+          {
+            "component": "LandscapeComponent_2226",
+            "pngSha256": "8a9c658845956e88428c77701c88eead8bb702ffe73f00207780b4929b58a986",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_2227",
+            "pngSha256": "73a85fdb0891a2cf4b90ba0ef475280f9a7a2082781f022208d044690ab9fd73",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_2234",
+            "pngSha256": "be29c83d1556ff52a472312944772f4fa8725c5ecb1ace8319e4f57324908969",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_2235",
+            "pngSha256": "9e633a61b41f1ee07a6d9ac845c9c4d3ea1a2bbcf8d8ded093c9eae46f8e10f5",
+            "cachedRangeMaxDiscrepancyM": 4.999999987376214e-07
+          }
+        ],
+        "candidates": [
+          {
+            "spacingM": 32,
+            "vertices": 81,
+            "triangles": 128,
+            "p50ErrorM": 0.22607421875,
+            "p95ErrorM": 1.193798828124999,
+            "maxErrorM": 4.149251302083334,
+            "reconstructSeconds": 0.036583799999789335,
+            "rawFloat32PositionUint32IndexBytes": 2508
+          },
+          {
+            "spacingM": 16,
+            "vertices": 289,
+            "triangles": 512,
+            "p50ErrorM": 0.08251953125,
+            "p95ErrorM": 0.61572265625,
+            "maxErrorM": 4.079241071428571,
+            "reconstructSeconds": 0.010255100001813844,
+            "rawFloat32PositionUint32IndexBytes": 9612
+          },
+          {
+            "spacingM": 8,
+            "vertices": 1089,
+            "triangles": 2048,
+            "p50ErrorM": 0.01953125,
+            "p95ErrorM": 0.2197265625,
+            "maxErrorM": 4.0556640625,
+            "reconstructSeconds": 0.007937400005175732,
+            "rawFloat32PositionUint32IndexBytes": 37644
+          },
+          {
+            "spacingM": 4,
+            "vertices": 4225,
+            "triangles": 8192,
+            "p50ErrorM": 0.00390625,
+            "p95ErrorM": 0.072265625,
+            "maxErrorM": 4.099609375,
+            "reconstructSeconds": 0.011772999998356681,
+            "rawFloat32PositionUint32IndexBytes": 149004
+          },
+          {
+            "spacingM": 2,
+            "vertices": 16384,
+            "triangles": 32258,
+            "p50ErrorM": 0.0,
+            "p95ErrorM": 0.01953125,
+            "maxErrorM": 3.91796875,
+            "reconstructSeconds": 0.012666599999647588,
+            "rawFloat32PositionUint32IndexBytes": 583704
+          },
+          {
+            "spacingM": 1,
+            "vertices": 65025,
+            "triangles": 129032,
+            "p50ErrorM": 0.0,
+            "p95ErrorM": 0.0,
+            "maxErrorM": 0.0,
+            "reconstructSeconds": 0.012461899998015724,
+            "rawFloat32PositionUint32IndexBytes": 2328684
+          }
+        ]
+      },
+      {
+        "id": "steep",
+        "minXYM": [
+          2032,
+          -2286
+        ],
+        "extentM": 254,
+        "worldHeightRangeM": [
+          9.59375,
+          236.28125
+        ],
+        "nativeSeamMaxDifferenceM": 0.0,
+        "tileChecks": [
+          {
+            "component": "LandscapeComponent_2224",
+            "pngSha256": "f846b8147113d85b9410bece1875df06928dd3de89346a1c8491796a48c0ff9d",
+            "cachedRangeMaxDiscrepancyM": 2.4999999936881068e-06
+          },
+          {
+            "component": "LandscapeComponent_2225",
+            "pngSha256": "bf10fda856e733f37f224be364bdc82b25c68c0a0d96bcf0db25f80cb591937e",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_2232",
+            "pngSha256": "16611e639cd3b9a12f7d931f61d6aa9a39fa656bb8aebd474ccc98ad367c0a9a",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_2233",
+            "pngSha256": "10e7a35190ac4b14a9a56847f54e5f267e1e87a32fadb8ba500997e03c3f2088",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          }
+        ],
+        "candidates": [
+          {
+            "spacingM": 32,
+            "vertices": 81,
+            "triangles": 128,
+            "p50ErrorM": 2.3095703125,
+            "p95ErrorM": 33.00302734374997,
+            "maxErrorM": 104.081787109375,
+            "reconstructSeconds": 0.013948400002846029,
+            "rawFloat32PositionUint32IndexBytes": 2508
+          },
+          {
+            "spacingM": 16,
+            "vertices": 289,
+            "triangles": 512,
+            "p50ErrorM": 0.6376953125,
+            "p95ErrorM": 25.262597656249977,
+            "maxErrorM": 95.62548828125,
+            "reconstructSeconds": 0.024198599996452685,
+            "rawFloat32PositionUint32IndexBytes": 9612
+          },
+          {
+            "spacingM": 8,
+            "vertices": 1089,
+            "triangles": 2048,
+            "p50ErrorM": 0.154296875,
+            "p95ErrorM": 15.487109374999974,
+            "maxErrorM": 97.2568359375,
+            "reconstructSeconds": 0.01915710000321269,
+            "rawFloat32PositionUint32IndexBytes": 37644
+          },
+          {
+            "spacingM": 4,
+            "vertices": 4225,
+            "triangles": 8192,
+            "p50ErrorM": 0.037109375,
+            "p95ErrorM": 7.1953125,
+            "maxErrorM": 94.28515625,
+            "reconstructSeconds": 0.0181047000005492,
+            "rawFloat32PositionUint32IndexBytes": 149004
+          },
+          {
+            "spacingM": 2,
+            "vertices": 16384,
+            "triangles": 32258,
+            "p50ErrorM": 0.00390625,
+            "p95ErrorM": 1.09765625,
+            "maxErrorM": 76.0078125,
+            "reconstructSeconds": 0.023040100000798702,
+            "rawFloat32PositionUint32IndexBytes": 583704
+          },
+          {
+            "spacingM": 1,
+            "vertices": 65025,
+            "triangles": 129032,
+            "p50ErrorM": 0.0,
+            "p95ErrorM": 0.0,
+            "maxErrorM": 0.0,
+            "reconstructSeconds": 0.017866399997728877,
+            "rawFloat32PositionUint32IndexBytes": 2328684
+          }
+        ]
+      },
+      {
+        "id": "arch",
+        "minXYM": [
+          1397,
+          -1143
+        ],
+        "extentM": 254,
+        "worldHeightRangeM": [
+          -14.84375,
+          26.0234375
+        ],
+        "nativeSeamMaxDifferenceM": 0.0,
+        "tileChecks": [
+          {
+            "component": "LandscapeComponent_1851",
+            "pngSha256": "8f8fa869e328a0df16958846ec5e2d67cc348c0db5b0941b0f3f3f41468c6cc8",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          },
+          {
+            "component": "LandscapeComponent_1731",
+            "pngSha256": "6bb07307264f04b8b438efc520646172008a91b20351dd90b2ab829e637829d7",
+            "cachedRangeMaxDiscrepancyM": 4.999999987376214e-07
+          },
+          {
+            "component": "LandscapeComponent_1732",
+            "pngSha256": "116c5889e5185acb08a0e1779c8b57f60cb871699cd6d316f30e70f641fca9d6",
+            "cachedRangeMaxDiscrepancyM": 4.999999987376214e-07
+          },
+          {
+            "component": "LandscapeComponent_1852",
+            "pngSha256": "dfa220dfaffcfe85d4054cc3a2a41f0cf760f32f8c5fbb5c761d98c1c2ce8c50",
+            "cachedRangeMaxDiscrepancyM": 0.0
+          }
+        ],
+        "candidates": [
+          {
+            "spacingM": 32,
+            "vertices": 81,
+            "triangles": 128,
+            "p50ErrorM": 0.399169921875,
+            "p95ErrorM": 6.990345052083319,
+            "maxErrorM": 31.201416015625,
+            "reconstructSeconds": 0.013411799998721108,
+            "rawFloat32PositionUint32IndexBytes": 2508
+          },
+          {
+            "spacingM": 16,
+            "vertices": 289,
+            "triangles": 512,
+            "p50ErrorM": 0.1259765625,
+            "p95ErrorM": 2.2320312499999915,
+            "maxErrorM": 24.921875,
+            "reconstructSeconds": 0.01256439999997383,
+            "rawFloat32PositionUint32IndexBytes": 9612
+          },
+          {
+            "spacingM": 8,
+            "vertices": 1089,
+            "triangles": 2048,
+            "p50ErrorM": 0.03515625,
+            "p95ErrorM": 0.708984375,
+            "maxErrorM": 28.931640625,
+            "reconstructSeconds": 0.015131000000110362,
+            "rawFloat32PositionUint32IndexBytes": 37644
+          },
+          {
+            "spacingM": 4,
+            "vertices": 4225,
+            "triangles": 8192,
+            "p50ErrorM": 0.0078125,
+            "p95ErrorM": 0.2515624999999915,
+            "maxErrorM": 23.90234375,
+            "reconstructSeconds": 0.013727099998504855,
+            "rawFloat32PositionUint32IndexBytes": 149004
+          },
+          {
+            "spacingM": 2,
+            "vertices": 16384,
+            "triangles": 32258,
+            "p50ErrorM": 0.0,
+            "p95ErrorM": 0.06640625,
+            "maxErrorM": 8.42578125,
+            "reconstructSeconds": 0.010920699998678174,
+            "rawFloat32PositionUint32IndexBytes": 583704
+          },
+          {
+            "spacingM": 1,
+            "vertices": 65025,
+            "triangles": 129032,
+            "p50ErrorM": 0.0,
+            "p95ErrorM": 0.0,
+            "maxErrorM": 0.0,
+            "reconstructSeconds": 0.01347189999796683,
+            "rawFloat32PositionUint32IndexBytes": 2328684
+          }
+        ]
+      }
+    ],
+    "seconds": 0.4213640000016312
+  },
+  "adaptive": {
+    "kind": "bounded local TIN, sampled error, not production stitching",
+    "sectors": [
+      {
+        "id": "plateau",
+        "candidates": [
+          {
+            "toleranceM": 8,
+            "vertices": 81,
+            "triangles": 128,
+            "iterations": 1,
+            "p95ErrorM": 1.161865234375,
+            "maxErrorM": 4.149251302083332,
+            "sampledToleranceMet": true,
+            "seconds": 0.019434699999692384
+          },
+          {
+            "toleranceM": 4,
+            "vertices": 82,
+            "triangles": 130,
+            "iterations": 2,
+            "p95ErrorM": 1.211041666666666,
+            "maxErrorM": 3.9462702824519234,
+            "sampledToleranceMet": true,
+            "seconds": 0.03215300000010757
+          },
+          {
+            "toleranceM": 2,
+            "vertices": 101,
+            "triangles": 168,
+            "iterations": 5,
+            "p95ErrorM": 0.9829060872395832,
+            "maxErrorM": 1.78564453125,
+            "sampledToleranceMet": true,
+            "seconds": 0.11365059999661753
+          }
+        ]
+      },
+      {
+        "id": "steep",
+        "candidates": [
+          {
+            "toleranceM": 8,
+            "vertices": 1884,
+            "triangles": 3705,
+            "iterations": 14,
+            "p95ErrorM": 3.424011284722227,
+            "maxErrorM": 7.9921875,
+            "sampledToleranceMet": true,
+            "seconds": 1.6809757000009995
+          },
+          {
+            "toleranceM": 4,
+            "vertices": 2881,
+            "triangles": 5693,
+            "iterations": 17,
+            "p95ErrorM": 2.203125,
+            "maxErrorM": 3.9968749999999886,
+            "sampledToleranceMet": true,
+            "seconds": 3.6925495000032242
+          },
+          {
+            "toleranceM": 2,
+            "vertices": 4287,
+            "triangles": 8487,
+            "iterations": 22,
+            "p95ErrorM": 1.23828125,
+            "maxErrorM": 1.9973366477272663,
+            "sampledToleranceMet": true,
+            "seconds": 8.959187399996154
+          }
+        ]
+      },
+      {
+        "id": "arch",
+        "candidates": [
+          {
+            "toleranceM": 8,
+            "vertices": 168,
+            "triangles": 297,
+            "iterations": 7,
+            "p95ErrorM": 2.7890625,
+            "maxErrorM": 7.354687499999999,
+            "sampledToleranceMet": true,
+            "seconds": 0.16456130000005942
+          },
+          {
+            "toleranceM": 4,
+            "vertices": 281,
+            "triangles": 521,
+            "iterations": 10,
+            "p95ErrorM": 1.8583184523809526,
+            "maxErrorM": 3.8906250000000018,
+            "sampledToleranceMet": true,
+            "seconds": 0.4648349999988568
+          },
+          {
+            "toleranceM": 2,
+            "vertices": 531,
+            "triangles": 1010,
+            "iterations": 11,
+            "p95ErrorM": 1.0356336805555555,
+            "maxErrorM": 1.9990234375,
+            "sampledToleranceMet": true,
+            "seconds": 0.6057428999993135
+          }
+        ]
+      }
+    ]
+  },
+  "seams": {
+    "nativeMaxDifferenceM": 0.0,
+    "adaptive": [
+      {
+        "toleranceM": 8,
+        "maxIndependentBorderDifferenceM": 0.0,
+        "p95IndependentBorderDifferenceM": 0.0
+      },
+      {
+        "toleranceM": 4,
+        "maxIndependentBorderDifferenceM": 0.0,
+        "p95IndependentBorderDifferenceM": 0.0
+      },
+      {
+        "toleranceM": 2,
+        "maxIndependentBorderDifferenceM": 0.0,
+        "p95IndependentBorderDifferenceM": 0.0
+      }
+    ]
+  },
+  "render": {
+    "kind": "LOCAL ONLY reference-derived experiment, not redistributable authored terrain",
+    "blender": "5.3.0",
+    "smoke": {
+      "bytes": 1056,
+      "sha256": "3374f2610d2442f8abf0dcefeb6dd32d81dc079f2be69d6a958bcd8717f10256",
+      "triangles": 1,
+      "boundsMaxRoundtripDeltaM": 0.0
+    },
+    "sourceChecks": [
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_03",
+        "extendedBoundsMaxDifferenceM": 0.061299438903808845,
+        "extendedBoundsOutsideExcessM": 0.01984490925292981,
+        "sha256": "5c7164ff25df32cc3355760d8a14742eaf963b244da5de654f232fd5a98124d6"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcLarge_04",
+        "extendedBoundsMaxDifferenceM": 0.08252910173339956,
+        "extendedBoundsOutsideExcessM": 0.07312629619140765,
+        "sha256": "33464a1e2379001a6839c514f17c4fbebba2c8803304e3525a119d30ef4e757f"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_01",
+        "extendedBoundsMaxDifferenceM": 0.022752760253922588,
+        "extendedBoundsOutsideExcessM": 1.438989256641321e-07,
+        "sha256": "404c287933815043e1601f1786bf29657d45c6a4895e41c220ea9bccc6bab1b3"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_02",
+        "extendedBoundsMaxDifferenceM": 0.07811716833496263,
+        "extendedBoundsOutsideExcessM": 9.001464889024646e-07,
+        "sha256": "7eace1eaaa4e81f5982b3fffd313217f1406f4089daeb9fcdac65cb8641fbdc3"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcMedium_03",
+        "extendedBoundsMaxDifferenceM": 0.0041534685058550735,
+        "extendedBoundsOutsideExcessM": 2.390380862138386e-06,
+        "sha256": "2474a972a14601652f56ab73279641f7b8e0d9039cf3c3b719c53f96787fb129"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_02",
+        "extendedBoundsMaxDifferenceM": 0.21201605114746158,
+        "extendedBoundsOutsideExcessM": 1.6513531497786005e-07,
+        "sha256": "38118177272488384689707888a4eef152ef1f7e21adf835041e6d338c1e1e46"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_03",
+        "extendedBoundsMaxDifferenceM": 0.013845837211608814,
+        "extendedBoundsOutsideExcessM": 1.8412170232906533e-08,
+        "sha256": "a007f9a506456ad53e9f2267471a2a9626d79f7504ebac98a486bdc02f982cb0"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Arc/Mesh/ArcSmall_04",
+        "extendedBoundsMaxDifferenceM": 4.389038077423635e-07,
+        "extendedBoundsOutsideExcessM": 4.389038077423635e-07,
+        "sha256": "b69be2a9f5ed29db5aa296a4331be103c9a103b0cf31f1a773060ba0d259ae59"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffCone_01",
+        "extendedBoundsMaxDifferenceM": 0.054763839538575,
+        "extendedBoundsOutsideExcessM": 0.004497751623535606,
+        "sha256": "0f94cbc02dfc33450b2c197814f7f8fe5794b5c0f86935ab208599992241fd1b"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFlat_01",
+        "extendedBoundsMaxDifferenceM": 0.023770464159545757,
+        "extendedBoundsOutsideExcessM": 0.023770464159545757,
+        "sha256": "afe248670c45f65e131a0bee93b9d540005976fa36c2ced27483623870934b08"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFlat_02",
+        "extendedBoundsMaxDifferenceM": 0.02981620401611451,
+        "extendedBoundsOutsideExcessM": 0.027408214614867976,
+        "sha256": "5569bc5c49994fa2ff764fbee5f72d71da3868f463892a90a654570bbf0259a2"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFlat_03",
+        "extendedBoundsMaxDifferenceM": 0.07262077979003934,
+        "extendedBoundsOutsideExcessM": 0.07262077979003934,
+        "sha256": "cb955227428b6c082eaef956307cb4aac0ef88f7cb3ffcaf433ba9406d55e9f2"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFlat_04",
+        "extendedBoundsMaxDifferenceM": 0.028291258239747208,
+        "extendedBoundsOutsideExcessM": 0.0013521458007836884,
+        "sha256": "efb257f12ae98b337045275ec91b437721d37aa9e22f567fcfbcf6eefcdcf3ba"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFormation_01",
+        "extendedBoundsMaxDifferenceM": 0.032526372515869095,
+        "extendedBoundsOutsideExcessM": 0.011652916400146651,
+        "sha256": "4bd540ee8649a8ea8fd62943f58f4db39bfb8bd2e0ce923619c1a4cbf46da4e5"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFormation_02",
+        "extendedBoundsMaxDifferenceM": 0.03580568661498962,
+        "extendedBoundsOutsideExcessM": 0.01820538406982486,
+        "sha256": "157a8610a13186c10ecb5c9aef74960164013685595718e3f0e64a8ec9690c12"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffFormation_05_CollisionPH",
+        "extendedBoundsMaxDifferenceM": 0.011661143017578368,
+        "extendedBoundsOutsideExcessM": 0.005964936814117416,
+        "sha256": "7407c722b0a485d82f01885ad5b7d0f222aef4b867d1bf398b98c86aaeef5f44"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01",
+        "extendedBoundsMaxDifferenceM": 11.118297627441407,
+        "extendedBoundsOutsideExcessM": 0.0,
+        "sha256": "1ab8e5df88c106f9a8df1739b54b472158f49a0f0073c294ed7991c7f688b737"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01_Bot",
+        "extendedBoundsMaxDifferenceM": 0.06157394859008747,
+        "extendedBoundsOutsideExcessM": 0.06157394859008747,
+        "sha256": "a6747c9e44bc2f43b90ce8ddded673f4d9309c6bc502e38e0ad9ff6bf85e4291"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01_Front",
+        "extendedBoundsMaxDifferenceM": 0.14954650952148185,
+        "extendedBoundsOutsideExcessM": 0.08398173449706903,
+        "sha256": "ca2ce4fabfd887317421b8e8c4ca127c6da4b84929b0d2c5458c1092bac775a1"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01_Left",
+        "extendedBoundsMaxDifferenceM": 0.1329150266113288,
+        "extendedBoundsOutsideExcessM": 0.1329150266113288,
+        "sha256": "16acbe55a74a174805aea80cf5f8fb7c7fbfbb311a43433f3c05b9491b9e3a90"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01_Right",
+        "extendedBoundsMaxDifferenceM": 0.05640303891601306,
+        "extendedBoundsOutsideExcessM": 2.4501953106437213e-06,
+        "sha256": "852ca37581b089ae5e4bb182ad18d46758264959089ae0357b7d5fe19c07e73e"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_01_Top",
+        "extendedBoundsMaxDifferenceM": 0.09655813574218897,
+        "extendedBoundsOutsideExcessM": 0.09655813574218897,
+        "sha256": "474d2a184345378da02b0cde454cdf11bdfedbfdd7bdf136f8007470d512f969"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_02",
+        "extendedBoundsMaxDifferenceM": 0.22819950783691567,
+        "extendedBoundsOutsideExcessM": 0.22819950783691567,
+        "sha256": "3f6d44ac91954dc619a04190838a900619e198f6be38b81b163f0a2c252d1a1b"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_02_Front",
+        "extendedBoundsMaxDifferenceM": 0.025123332977293522,
+        "extendedBoundsOutsideExcessM": 9.752441378907406e-07,
+        "sha256": "2dbc12be73911978b2cc06fc60dae103d1cb91203f4fee3cecdf6bfc56c40dd0"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_03",
+        "extendedBoundsMaxDifferenceM": 0.09528766248046949,
+        "extendedBoundsOutsideExcessM": 0.09528766248046949,
+        "sha256": "e319c9f0c26f55fd505b78e1be64198ddb3933854fa109c2786d7ff617dfe2d6"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_04",
+        "extendedBoundsMaxDifferenceM": 0.05798632131347681,
+        "extendedBoundsOutsideExcessM": 0.0026730951196292096,
+        "sha256": "15c029e5ce0333b77f1533bfc7e70db402425f533eb36756ee8eb56339e60bd2"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_05",
+        "extendedBoundsMaxDifferenceM": 0.0445013697387715,
+        "extendedBoundsOutsideExcessM": 0.0445013697387715,
+        "sha256": "5a7d5e5f110017b7664690f08ae9b727a57b1e400a5a2f3aedbcfcee91c2e9ef"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_06",
+        "extendedBoundsMaxDifferenceM": 0.0447686073925766,
+        "extendedBoundsOutsideExcessM": 0.0447686073925766,
+        "sha256": "760012dce873c5d9ea6d82399acf2ef053758ab6187cc9c92fec83e3e780589d"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/Cliff/Mesh/CliffPillar_07",
+        "extendedBoundsMaxDifferenceM": 0.05233424023437294,
+        "extendedBoundsOutsideExcessM": 0.05233424023437294,
+        "sha256": "d0d84c9a2497a98055cade75a7b11ffc11db6d5281210ae3e8c5e1cc26a71530"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_01",
+        "extendedBoundsMaxDifferenceM": 0.05009358381347795,
+        "extendedBoundsOutsideExcessM": 0.05009358381347795,
+        "sha256": "8d4b42e4985590ea7b1d56d3e0c8581d2c41da858505df17cb291fae2d391c29"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_02",
+        "extendedBoundsMaxDifferenceM": 0.03719688464730453,
+        "extendedBoundsOutsideExcessM": 0.03191298340468762,
+        "sha256": "9d381c985dc25135a7920c2cda44b0fbdafd11efb328fc77aab75589e8026ff2"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_03",
+        "extendedBoundsMaxDifferenceM": 0.024497994848630356,
+        "extendedBoundsOutsideExcessM": 0.024497994848630356,
+        "sha256": "943c028af693faaf210fec467d23959221813b5d60188c5a00523824af61abc2"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_04",
+        "extendedBoundsMaxDifferenceM": 0.03103610927734346,
+        "extendedBoundsOutsideExcessM": 0.03103610927734346,
+        "sha256": "ac4a2697def649c76730acd529dd5109760f51d592fda7c243218268857f4dd1"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_05",
+        "extendedBoundsMaxDifferenceM": 0.05703027237793279,
+        "extendedBoundsOutsideExcessM": 1.5722656598882168e-07,
+        "sha256": "a835ad832e9ea5963068c6280ba97753f97725d6a7ae165a5de0b10c4c7f26fc"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_06",
+        "extendedBoundsMaxDifferenceM": 0.024129253493651248,
+        "extendedBoundsOutsideExcessM": 0.002739220717771218,
+        "sha256": "7ebf92140ed20a73e477a26038bc80351f6f003ac1dd11f7e0469939cd083ced"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Boulder_01",
+        "extendedBoundsMaxDifferenceM": 0.014217924102782664,
+        "extendedBoundsOutsideExcessM": 0.014217924102782664,
+        "sha256": "edcf5a31b634daa63c517d07f4d1fbb3cd8263e9aa7a6d2dfc4e68200598ca40"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Bridge_01",
+        "extendedBoundsMaxDifferenceM": 0.04088152393188427,
+        "extendedBoundsOutsideExcessM": 0.018066946720216137,
+        "sha256": "b4650ba2f7e2d58b7dcb91a360ed6b4795cb997f897167013b5d4388fe6ffa61"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Pillar_01",
+        "extendedBoundsMaxDifferenceM": 0.02818854553222394,
+        "extendedBoundsOutsideExcessM": 0.0,
+        "sha256": "2a0cb6420406dafc98ff47465faf74e86e82249d8dfc52e95cc8fb967401ddd1"
+      },
+      {
+        "asset": "/Game/FactoryGame/World/Environment/Rock/DesertRock/Mesh/SM_DesertRock_Pillar_02",
+        "extendedBoundsMaxDifferenceM": 0.004604378400795639,
+        "extendedBoundsOutsideExcessM": 0.003252221847411363,
+        "sha256": "2b648a197886be4d0a77f7af1537da70363221d6f725e08d5267a337fdc3fde3"
+      }
+    ],
+    "sectors": [
+      {
+        "id": "plateau",
+        "sourcePieceReferences": 193,
+        "sourceRockTrianglesAfterCrop": 676777,
+        "sourceRockBoundsM": [
+          [
+            -127.0,
+            -127.0,
+            -8.048480987548828
+          ],
+          [
+            127.0,
+            127.0,
+            174.5849151611328
+          ]
+        ],
+        "cropBuildRenderSeconds": 111.52568829999655,
+        "reductions": {
+          "2000": {
+            "seconds": 11.196931499995117,
+            "triangles": 1988,
+            "surfaceDistance": {
+              "samples": 2447,
+              "p95M": 3.371031951904295,
+              "maxM": 17.16838264465332,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "8000": {
+            "seconds": 12.249343900002714,
+            "triangles": 7994,
+            "surfaceDistance": {
+              "samples": 2172,
+              "p95M": 1.3986286640167234,
+              "maxM": 3.6896920204162598,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "20000": {
+            "seconds": 13.018895599998359,
+            "triangles": 19995,
+            "surfaceDistance": {
+              "samples": 2103,
+              "p95M": 0.8250447750091547,
+              "maxM": 2.1271414756774902,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          }
+        },
+        "variants": [
+          {
+            "id": "reference",
+            "bytes": 63132572,
+            "sha256": "a68d03f97bcd1791395e4493abd099ec270a334fafc624cfaf376d025505a262",
+            "triangles": 805809,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 129032,
+            "rockTriangles": 676777,
+            "images": [
+              "plateau-reference-oblique.png",
+              "plateau-reference-side.png"
+            ]
+          },
+          {
+            "id": "coarse",
+            "bytes": 190864,
+            "sha256": "d731fa40bc6d16cd5672e5c6c3574ab3883d3d70187ded70f5a5236b4b73df2f",
+            "triangles": 2500,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 512,
+            "rockTriangles": 1988,
+            "images": [
+              "plateau-coarse-oblique.png",
+              "plateau-coarse-side.png"
+            ]
+          },
+          {
+            "id": "uniform8",
+            "bytes": 754356,
+            "sha256": "56828bc840f1471d31c383ee0b476c473aecc907f1c36156a6b23e1963dfc6c3",
+            "triangles": 10042,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 2048,
+            "rockTriangles": 7994,
+            "images": [
+              "plateau-uniform8-oblique.png",
+              "plateau-uniform8-side.png"
+            ]
+          },
+          {
+            "id": "adaptive4",
+            "bytes": 634712,
+            "sha256": "5e4ddb398e861f0fdc864bb3673c8beff18b75c568ee320085be47ada2fc1841",
+            "triangles": 8124,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 130,
+            "rockTriangles": 7994,
+            "images": [
+              "plateau-adaptive4-oblique.png",
+              "plateau-adaptive4-side.png"
+            ]
+          },
+          {
+            "id": "adaptive2",
+            "bytes": 1573720,
+            "sha256": "324bcf2c7a6e82caebeee6b7804919a750d53b7580cb9ded0a156501064c8af2",
+            "triangles": 20163,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 168,
+            "rockTriangles": 19995,
+            "images": [
+              "plateau-adaptive2-oblique.png",
+              "plateau-adaptive2-side.png"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "steep",
+        "sourcePieceReferences": 111,
+        "sourceRockTrianglesAfterCrop": 284815,
+        "sourceRockBoundsM": [
+          [
+            -127.0,
+            -127.0,
+            -84.61786651611328
+          ],
+          [
+            127.0,
+            127.0,
+            305.81396484375
+          ]
+        ],
+        "cropBuildRenderSeconds": 45.08928190000006,
+        "reductions": {
+          "2000": {
+            "seconds": 4.486611599997559,
+            "triangles": 1997,
+            "surfaceDistance": {
+              "samples": 2346,
+              "p95M": 3.1327078342437744,
+              "maxM": 17.89040756225586,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "8000": {
+            "seconds": 4.108750799998234,
+            "triangles": 8000,
+            "surfaceDistance": {
+              "samples": 2159,
+              "p95M": 1.3936493635177596,
+              "maxM": 3.337616205215454,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "20000": {
+            "seconds": 3.7606305000008433,
+            "triangles": 19999,
+            "surfaceDistance": {
+              "samples": 2105,
+              "p95M": 0.7574569344520568,
+              "maxM": 1.7336245775222778,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          }
+        },
+        "variants": [
+          {
+            "id": "reference",
+            "bytes": 32786112,
+            "sha256": "21ba46a979accfcfdf27140546beeb9dd0d5a7e63edd969adead57541e78e6c9",
+            "triangles": 413847,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 129032,
+            "rockTriangles": 284815,
+            "images": [
+              "steep-reference-oblique.png",
+              "steep-reference-side.png"
+            ]
+          },
+          {
+            "id": "coarse",
+            "bytes": 196996,
+            "sha256": "4592f6382932c6c267d3dc47f0deb480a718cc364e9eb7e625621c382a2862a4",
+            "triangles": 2509,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 512,
+            "rockTriangles": 1997,
+            "images": [
+              "steep-coarse-oblique.png",
+              "steep-coarse-side.png"
+            ]
+          },
+          {
+            "id": "uniform8",
+            "bytes": 780436,
+            "sha256": "f47762c02fa90d09de3bf4c365ea79460f16ca0b2f97a898845107d189e7b966",
+            "triangles": 10048,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 2048,
+            "rockTriangles": 8000,
+            "images": [
+              "steep-uniform8-oblique.png",
+              "steep-uniform8-side.png"
+            ]
+          },
+          {
+            "id": "adaptive4",
+            "bytes": 1069100,
+            "sha256": "3ee4605d7ff72d1783178cca98369bb23a7a4e8389e0ea97c612331cad6875f8",
+            "triangles": 13693,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 5693,
+            "rockTriangles": 8000,
+            "images": [
+              "steep-adaptive4-oblique.png",
+              "steep-adaptive4-side.png"
+            ]
+          },
+          {
+            "id": "adaptive2",
+            "bytes": 2221852,
+            "sha256": "fab5017bed1c31b823824b1ba18a37017a809ac239548e2dc777f41207541f08",
+            "triangles": 28486,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 8487,
+            "rockTriangles": 19999,
+            "images": [
+              "steep-adaptive2-oblique.png",
+              "steep-adaptive2-side.png"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "arch",
+        "sourcePieceReferences": 83,
+        "sourceRockTrianglesAfterCrop": 232966,
+        "sourceRockBoundsM": [
+          [
+            -127.0,
+            -127.0,
+            -62.569313049316406
+          ],
+          [
+            127.0,
+            127.0,
+            130.38279724121094
+          ]
+        ],
+        "cropBuildRenderSeconds": 40.274282099999255,
+        "reductions": {
+          "2000": {
+            "seconds": 3.579738100001123,
+            "triangles": 1999,
+            "surfaceDistance": {
+              "samples": 2277,
+              "p95M": 1.5532386302947998,
+              "maxM": 4.122757434844971,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "8000": {
+            "seconds": 4.434342699998524,
+            "triangles": 7999,
+            "surfaceDistance": {
+              "samples": 2132,
+              "p95M": 0.6151120275259016,
+              "maxM": 1.5535944700241089,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          },
+          "20000": {
+            "seconds": 3.179145800000697,
+            "triangles": 20000,
+            "surfaceDistance": {
+              "samples": 2095,
+              "p95M": 0.34070995748043054,
+              "maxM": 0.8300108313560486,
+              "kind": "bidirectional vertex witnesses, not area-weighted or continuous Hausdorff"
+            }
+          }
+        },
+        "variants": [
+          {
+            "id": "reference",
+            "bytes": 26561032,
+            "sha256": "c33ad221e7746b7e310dcff37886fc441ba91565e6a51ef53ceeab39bb0b6cd9",
+            "triangles": 361998,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 129032,
+            "rockTriangles": 232966,
+            "images": [
+              "arch-reference-oblique.png",
+              "arch-reference-side.png"
+            ]
+          },
+          {
+            "id": "coarse",
+            "bytes": 194248,
+            "sha256": "4f977dfea6d59ccf7bc52656d9dc8518ca64bcf6ee0ac2124de293ac233a9068",
+            "triangles": 2511,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 512,
+            "rockTriangles": 1999,
+            "images": [
+              "arch-coarse-oblique.png",
+              "arch-coarse-side.png"
+            ]
+          },
+          {
+            "id": "uniform8",
+            "bytes": 763228,
+            "sha256": "e0db3a617206d783ff73d7a065e0037161d4f7f548e05f99fec7da8109881f21",
+            "triangles": 10047,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 2048,
+            "rockTriangles": 7999,
+            "images": [
+              "arch-uniform8-oblique.png",
+              "arch-uniform8-side.png"
+            ]
+          },
+          {
+            "id": "adaptive4",
+            "bytes": 665864,
+            "sha256": "72c21d81756ed19f52527ae2ce23fac2f3929895cc9354a8159e8d25fc140625",
+            "triangles": 8520,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 521,
+            "rockTriangles": 7999,
+            "images": [
+              "arch-adaptive4-oblique.png",
+              "arch-adaptive4-side.png"
+            ]
+          },
+          {
+            "id": "adaptive2",
+            "bytes": 1639572,
+            "sha256": "6bade9a741146a273c451e52c15bdcf05915d586187a01ea111018d4b24f9f1c",
+            "triangles": 21010,
+            "boundsMaxRoundtripDeltaM": 0.0,
+            "groundTriangles": 1010,
+            "rockTriangles": 20000,
+            "images": [
+              "arch-adaptive2-oblique.png",
+              "arch-adaptive2-side.png"
+            ]
+          }
+        ]
+      }
+    ],
+    "secondsSoFar": 200.59205709999515,
+    "archFeature": [
+      {
+        "id": "reference",
+        "triangles": 1026,
+        "images": [
+          "arch-feature-reference-arch-view-0.png",
+          "arch-feature-reference-arch-view-1.png",
+          "arch-feature-reference-arch-view-2.png",
+          "arch-feature-reference-arch-view-3.png"
+        ]
+      },
+      {
+        "id": "coarse",
+        "triangles": 79,
+        "images": [
+          "arch-feature-coarse-arch-view-0.png",
+          "arch-feature-coarse-arch-view-1.png",
+          "arch-feature-coarse-arch-view-2.png",
+          "arch-feature-coarse-arch-view-3.png"
+        ]
+      },
+      {
+        "id": "adaptive4",
+        "triangles": 239,
+        "images": [
+          "arch-feature-adaptive4-arch-view-0.png",
+          "arch-feature-adaptive4-arch-view-1.png",
+          "arch-feature-adaptive4-arch-view-2.png",
+          "arch-feature-adaptive4-arch-view-3.png"
+        ]
+      }
+    ],
+    "totalSeconds": 203.47695810000005,
+    "complete": true
+  },
+  "sectorSilhouettes": [
+    {
+      "sector": "plateau",
+      "view": 0,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.9668975882136764,
+          "boundaryP95Pixels": 8.282071769685722,
+          "boundaryMaxPixels": 70.21395872616783
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9891524864612254,
+          "boundaryP95Pixels": 3.1622776601683795,
+          "boundaryMaxPixels": 7.0710678118654755
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9882138971614449,
+          "boundaryP95Pixels": 3.0,
+          "boundaryMaxPixels": 7.0710678118654755
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.9934104948449075,
+          "boundaryP95Pixels": 2.0,
+          "boundaryMaxPixels": 7.0710678118654755
+        }
+      ]
+    },
+    {
+      "sector": "plateau",
+      "view": 1,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.9244937294185775,
+          "boundaryP95Pixels": 10.770329614269007,
+          "boundaryMaxPixels": 17.46424919657298
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9696689588444659,
+          "boundaryP95Pixels": 4.0,
+          "boundaryMaxPixels": 10.770329614269007
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9677700498766029,
+          "boundaryP95Pixels": 4.0,
+          "boundaryMaxPixels": 10.770329614269007
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.9830932295046506,
+          "boundaryP95Pixels": 2.23606797749979,
+          "boundaryMaxPixels": 8.0
+        }
+      ]
+    },
+    {
+      "sector": "steep",
+      "view": 0,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.968041861649356,
+          "boundaryP95Pixels": 5.0,
+          "boundaryMaxPixels": 26.1725046566048
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9897377625481597,
+          "boundaryP95Pixels": 2.23606797749979,
+          "boundaryMaxPixels": 5.385164807134504
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9893019417131093,
+          "boundaryP95Pixels": 2.23606797749979,
+          "boundaryMaxPixels": 5.385164807134504
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.995392892526001,
+          "boundaryP95Pixels": 1.0,
+          "boundaryMaxPixels": 2.8284271247461903
+        }
+      ]
+    },
+    {
+      "sector": "steep",
+      "view": 1,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.912237926092951,
+          "boundaryP95Pixels": 7.615773105863909,
+          "boundaryMaxPixels": 35.22782990761707
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9631600002807392,
+          "boundaryP95Pixels": 3.605551275463989,
+          "boundaryMaxPixels": 8.06225774829855
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9630690192445361,
+          "boundaryP95Pixels": 3.605551275463989,
+          "boundaryMaxPixels": 8.06225774829855
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.9862489145752964,
+          "boundaryP95Pixels": 1.4142135623730951,
+          "boundaryMaxPixels": 6.324555320336759
+        }
+      ]
+    },
+    {
+      "sector": "arch",
+      "view": 0,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.9810277673074507,
+          "boundaryP95Pixels": 4.0,
+          "boundaryMaxPixels": 17.4928556845359
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9939587348731398,
+          "boundaryP95Pixels": 1.4142135623730951,
+          "boundaryMaxPixels": 3.1622776601683795
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9915261723285044,
+          "boundaryP95Pixels": 2.0,
+          "boundaryMaxPixels": 5.385164807134504
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.9955327806702725,
+          "boundaryP95Pixels": 1.0,
+          "boundaryMaxPixels": 2.8284271247461903
+        }
+      ]
+    },
+    {
+      "sector": "arch",
+      "view": 1,
+      "candidates": [
+        {
+          "candidate": "coarse",
+          "iou": 0.9492311523376704,
+          "boundaryP95Pixels": 5.0990195135927845,
+          "boundaryMaxPixels": 15.0
+        },
+        {
+          "candidate": "uniform8",
+          "iou": 0.9813370239892636,
+          "boundaryP95Pixels": 2.0,
+          "boundaryMaxPixels": 3.605551275463989
+        },
+        {
+          "candidate": "adaptive4",
+          "iou": 0.9773446888552171,
+          "boundaryP95Pixels": 2.0,
+          "boundaryMaxPixels": 9.0
+        },
+        {
+          "candidate": "adaptive2",
+          "iou": 0.9905423703905865,
+          "boundaryP95Pixels": 1.0,
+          "boundaryMaxPixels": 4.123105625617661
+        }
+      ]
+    }
+  ],
+  "archProjectedClearance": [
+    {
+      "view": 0,
+      "sourceClearancePixels": 0,
+      "candidates": [
+        {
+          "id": "coarse",
+          "iou": 0.9340577305905773,
+          "boundaryP95Pixels": 6.0,
+          "boundaryMaxPixels": 8.0
+        },
+        {
+          "id": "adaptive4",
+          "iou": 0.963322225288137,
+          "boundaryP95Pixels": 4.0,
+          "boundaryMaxPixels": 5.0
+        }
+      ],
+      "filledSilhouetteControlOccludedFraction": null
+    },
+    {
+      "view": 1,
+      "sourceClearancePixels": 0,
+      "candidates": [
+        {
+          "id": "coarse",
+          "iou": 0.7741437625192921,
+          "boundaryP95Pixels": 10.44030650891055,
+          "boundaryMaxPixels": 14.142135623730951
+        },
+        {
+          "id": "adaptive4",
+          "iou": 0.9191711590296496,
+          "boundaryP95Pixels": 3.1622776601683795,
+          "boundaryMaxPixels": 29.154759474226502
+        }
+      ],
+      "filledSilhouetteControlOccludedFraction": null
+    },
+    {
+      "view": 2,
+      "sourceClearancePixels": 0,
+      "candidates": [
+        {
+          "id": "coarse",
+          "iou": 0.9326467056117568,
+          "boundaryP95Pixels": 6.0,
+          "boundaryMaxPixels": 8.0
+        },
+        {
+          "id": "adaptive4",
+          "iou": 0.9616201582673886,
+          "boundaryP95Pixels": 4.0,
+          "boundaryMaxPixels": 5.0
+        }
+      ],
+      "filledSilhouetteControlOccludedFraction": null
+    },
+    {
+      "view": 3,
+      "sourceClearancePixels": 0,
+      "candidates": [
+        {
+          "id": "coarse",
+          "iou": 0.7645897756431345,
+          "boundaryP95Pixels": 10.04987562112089,
+          "boundaryMaxPixels": 14.317821063276353
+        },
+        {
+          "id": "adaptive4",
+          "iou": 0.9171669889081103,
+          "boundaryP95Pixels": 3.1622776601683795,
+          "boundaryMaxPixels": 10.0
+        }
+      ],
+      "filledSilhouetteControlOccludedFraction": null
+    }
+  ],
+  "acquisition": {
+    "scanPlanSeconds": 7.9510623999958625,
+    "totalSeconds": 10.446436899997934,
+    "textureToolFailures": 12
+  },
+  "inputHashes": [
+    {
+      "name": "plan.json",
+      "bytes": 824596,
+      "sha256": "8bce009628a4122d4f1025c53dcc5f68b6da2059e8b3aa6dff967cdd13911aff"
+    },
+    {
+      "name": "acquisition.json",
+      "bytes": 27139,
+      "sha256": "d69f0114d519bda0765f422da3c74c3f8da3f6fa8e2e97a048e6f07a6af6e5f0"
+    },
+    {
+      "name": "heights.json",
+      "bytes": 9577,
+      "sha256": "1af33b05ffa61ba8d842b8209ce5357f7d2f440a5439cdaef8800f93644d1955"
+    },
+    {
+      "name": "adaptive.json",
+      "bytes": 3008,
+      "sha256": "4bdbb32b32ab84e8de03174ef2a74358a056d5c25d342e9d2158f7be8e63e4ee"
+    },
+    {
+      "name": "seams.json",
+      "bytes": 453,
+      "sha256": "861fc0b7b9c23674c768577cc7716721b36af0d8f206d10b5e61f97004503bdc"
+    }
+  ],
+  "comparisonImages": [
+    {
+      "name": "sector-comparison.png",
+      "bytes": 1607971,
+      "sha256": "2d481123d23c427be225f9f028c4840d4c7975d5b1c77e09acc38d1a0371be52"
+    },
+    {
+      "name": "arch-comparison.png",
+      "bytes": 224884,
+      "sha256": "370f754f4719c9ec8d751498111942c95ef4ef3f39859d07c00a8312c181b86e"
+    }
+  ],
+  "limits": [
+    "Source native visibility masks/templates/attachments/instancing not resolved",
+    "Official rock reductions are LOCAL diagnostics, not redistributable authored geometry",
+    "Height errors are sampled at native vertices, not continuous surface guarantees",
+    "Two sector views/four isolated arch views are not complete landmark acceptance",
+    "Only one adjacent-sector boundary tested; mixed resolutions and world chunking remain open",
+    "No browser/Tauri runtime, memory budget or save/factory frame proof"
+  ]
+}
