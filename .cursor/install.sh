@@ -88,12 +88,19 @@ if [[ "$mode" != --start || ! -s dist/pkg/sav_wasm_bg.wasm || ! -f "$stamp" ||
   if [[ -z $(git status --porcelain) ]]; then git rev-parse HEAD > "$stamp"; fi
 fi
 python tools/check_regional_assets.py
+# The interactive site may already own port 8791.
+if [[ "$mode" == --test || "$mode" == --review ]]; then
+  port=$(python -c 'import socket
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    print(sock.getsockname()[1])')
+fi
 if [[ "$mode" == --test ]]; then
   node tools/check_regional_wire.mjs
   node tools/height_view_clamp_test.js
   (cd rust_parser && cargo test --release -p sav_core --test regional_scene)
   mkdir -p ui_shots
-  python tools/ui_behaviour.py --serve --suite 3d renderer hooks --capture ui_shots/regional.png
+  python tools/ui_behaviour.py --serve --port "$port" --suite 3d renderer hooks --capture ui_shots/regional.png
 elif [[ "$mode" == --review ]]; then
-  python tools/ui_behaviour.py --serve --suite 3d --review
+  python tools/ui_behaviour.py --serve --port "$port" --suite 3d --review
 fi
