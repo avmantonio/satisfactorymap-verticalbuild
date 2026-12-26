@@ -10,5 +10,5 @@ alwaysApply: true
 - Checkout: sibling worktree `../satisfactorymap-scratch` on branch `scratch/vertical-builds`. Cloud `install.sh` creates that worktree; `start` refreshes it.
 - Commit tracker/map/spec/graph/star-map changes **on that branch only**, then `git push origin scratch/vertical-builds`.
 - Never merge `scratch/vertical-builds` into `main`. Never `git add .scratch/` while on `main`.
-- Product work targets `dev/regional-viewer` from the primary checkout.
+- Product work stays on feature branches from `main` in `../satisfactorymap`.
 - Glossary for this map: `CONTEXT.md` at the scratch worktree root.

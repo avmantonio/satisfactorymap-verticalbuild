@@ -10,8 +10,8 @@ with venv, Node.js, a C/C++ build toolchain and Chromium runtime libraries.
 Select `dev/regional-viewer` as the Cloud checkout after this change lands.
 For an existing task branch keep that branch. Check `git status -sb` before work.
 
-1. Configure the Cloud install command as `bash .cursor/install.sh` and the
-   start command as `bash .cursor/install.sh --start`. For an existing clone
+1. Configure the Cloud install command as `bash tools/codex-cloud.sh` and the
+   start command as `bash tools/codex-cloud.sh --start`. For an existing clone
    run the start command directly. It also supports a fresh checkout.
    Allow GitHub release downloads, PyPI, Rust distribution and crates, and
    Playwright downloads if the image lacks Chromium. Prefer the preloaded image.
@@ -21,12 +21,12 @@ For an existing task branch keep that branch. Check `git status -sb` before work
    `../satisfactorymap-scratch/CONTEXT.md`. Keep tracker files separate.
 3. Target feature PRs at `dev/regional-viewer`. Startup only fast-forwards
    that branch when checked out and clean. Review divergence manually.
-4. Run `bash .cursor/install.sh --test` for Rust scene tests, assets, wire
+4. Run `bash tools/codex-cloud.sh --test` for Rust scene tests, assets, wire
    format, height limits, real-save 3D, renderer fixtures and hooks. Inspect
    `ui_shots/regional.png`. The 3D suite uses the public solo_autosave_1.sav
    fixture and fixed coordinates. Keep saves and generated files out of Git.
 5. For manual review on a graphical desktop run
-   `bash .cursor/install.sh --review`. Resume in Playwright Inspector to finish.
+   `bash tools/codex-cloud.sh --review`. Resume in Playwright Inspector to finish.
    Set VIEWER_SWIFTSHADER=0 for native graphics. Software WebGL results are
    unsuitable for hardware performance conclusions.
 
