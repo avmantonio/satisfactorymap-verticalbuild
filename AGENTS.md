@@ -63,6 +63,16 @@ also checks out `scratch/vertical-builds` as a sibling git worktree at
 again at agent start. Do not merge that branch into `main`. See
 `.cursor/rules/wayfinder-scratch.mdc`.
 
+## Regional viewer Cloud setup
+
+For workspace setup, 3D review and testing follow
+[regional-viewer-environment](.agents/skills/regional-viewer-environment/SKILL.md).
+Run `bash tools/codex-cloud.sh --start` on first use and `git sync-scratch`
+before reading the tracker. If sync fails, flag potentially stale docs.
+Read `../satisfactorymap-scratch/.scratch/vertical-builds/map.md` and
+`../satisfactorymap-scratch/CONTEXT.md`. Keep scratch separate and target
+product PRs at `dev/regional-viewer`.
+
 ## Verify
 
 ```
